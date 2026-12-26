@@ -5,6 +5,7 @@ import Orders from "@/app/models/orders";
 import Payment from "@/app/models/payment";
 import Product from "@/app/models/products";
 import User from "@/app/models/user";
+import { shopChanged } from "@/app/lib/shopData";
 
 // Undoing must not be lost to the same short connection problem that caused it.
 async function surely(work) {
@@ -87,6 +88,7 @@ export async function PUT(request) {
       throw error;
     }
 
+    shopChanged();
     await User.findByIdAndUpdate(payment.user, { $push: { orders: order._id } });
     await Payment.findByIdAndUpdate(id, { $set: { order: order._id, status: order.paymentStatus } });
     return NextResponse.json({ success: true, message: "Order created", orderId: order._id });

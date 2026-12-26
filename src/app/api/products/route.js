@@ -6,6 +6,7 @@ import { withPrice } from "@/app/lib/pricing";
 import { readProduct, sameCategory } from "@/app/lib/productInput";
 import { requireAdmin } from "@/app/lib/requireAdmin";
 import Product from "@/app/models/products";
+import { shopChanged } from "@/app/lib/shopData";
 
 export async function GET(request) {
   try {
@@ -30,7 +31,9 @@ export async function POST(request) {
     const product = readProduct(await readJson(request));
     if (!product.images.length && !product.displayImage) throw new ApiError("Add at least one photo.");
     product.category = sameCategory(product.category, await Product.distinct("category"));
-    return NextResponse.json({ success: true, data: await Product.create(product) });
+    const data = await Product.create(product);
+    shopChanged();
+    return NextResponse.json({ success: true, data });
   } catch (error) {
     return failure(error);
   }
@@ -41,6 +44,7 @@ export async function DELETE(request) {
     await requireAdmin();
     const removed = await Product.findByIdAndDelete(objectId((await readJson(request)).id, "Product"));
     if (!removed) throw new ApiError("Product not found", 404);
+    shopChanged();
     return NextResponse.json({ success: true });
   } catch (error) {
     return failure(error);

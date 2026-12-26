@@ -5,6 +5,7 @@ import Offer from "@/app/models/offers";
 import { denyUnlessAdmin } from "@/app/lib/requireAdmin";
 import { getLiveOffers } from "@/app/lib/liveOffers";
 import { readOffer } from "@/app/lib/offerInput";
+import { shopChanged } from "@/app/lib/shopData";
 
 const fail = (error, status = 400) => NextResponse.json({ success: false, error }, { status });
 
@@ -46,6 +47,7 @@ async function save(request, isEdit) {
     const saved = id
       ? await Offer.findByIdAndUpdate(id, offer, { new: true, runValidators: true })
       : await Offer.create(offer);
+    shopChanged();
     return saved ? NextResponse.json({ success: true, offer: saved }) : fail("Offer not found.", 404);
   } catch (error) {
     return failure(error);
@@ -67,6 +69,7 @@ export async function DELETE(request) {
     const id = objectId((await readJson(request)).id, "Offer");
     await dbConnect();
     const removed = await Offer.findByIdAndDelete(id);
+    shopChanged();
     return removed ? NextResponse.json({ success: true }) : fail("Offer not found.", 404);
   } catch (error) {
     return failure(error);

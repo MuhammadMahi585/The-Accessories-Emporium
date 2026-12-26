@@ -5,6 +5,7 @@ import { getUserId } from "@/app/lib/getUserId";
 import Orders from "@/app/models/orders";
 import Review from "@/app/models/reviews";
 import User from "@/app/models/user";
+import { shopChanged } from "@/app/lib/shopData";
 
 const fail = (error, status = 400) => NextResponse.json({ success: false, error }, { status });
 
@@ -28,6 +29,7 @@ export async function POST(request) {
       { rating: stars, comment: text(comment, 600), name: (user?.name || "Customer").split(" ")[0] },
       { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     );
+    shopChanged();
     return NextResponse.json({ success: true });
   } catch (error) {
     return failure(error);

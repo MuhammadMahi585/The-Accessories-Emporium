@@ -6,10 +6,12 @@ import { LOGIN, photoOf, productHref, rupees, shopHref, shortCategory, thumb } f
 import { menuView } from "@/app/lib/menu";
 import { shopList } from "@/app/lib/shopList";
 import { STORE } from "@/app/lib/store";
+import CategoryIcon from "./CategoryIcon";
 
 const ORDERS = "/components/customerComponents/order";
 
 // Categories on the left; the one you point at, or tap, opens on the right with its brands and products.
+// Phones get small icon tiles instead, so the page stays in view. globals.css decides which one shows.
 export default function CategoryMenu({ signedIn, onClose }) {
   const [groups, setGroups] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -45,11 +47,30 @@ export default function CategoryMenu({ signedIn, onClose }) {
 
   return (
     <>
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-x-0 top-full h-dvh bg-black/60" />
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-x-0 top-full h-dvh bg-black/35 sm:bg-black/60" />
       <div className="section-shell absolute inset-x-0 top-full mx-auto text-[#111] max-sm:!w-full">
         {failed && <p role="alert" className={plain}>The categories didn't load. Close the menu and open it again.</p>}
         {!failed && !groups && <p role="status" className={plain}>Loading categories</p>}
         {groups && !groups.length && <p className={plain}>New products are on their way.</p>}
+        {shown && (
+          <div className="category-tiles rounded-b-3xl bg-[#1b1b1e] px-3 pb-3 pt-1 text-white shadow-2xl">
+            <nav aria-label="All categories">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-1">
+                {groups.map((group) => (
+                  <li key={group.name}>
+                    <Link href={shopHref(group.name ? { category: group.name } : {})} onClick={onClose} className="flex h-full flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-center text-[13px] font-semibold leading-tight active:bg-white/15">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sun)] text-[#111]"><CategoryIcon name={group.name} className="text-[1.4rem]" /></span>
+                      {group.name ? shortCategory(group.name) : "All products"}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <nav aria-label="More" className="no-scrollbar mt-1 flex gap-1.5 overflow-x-auto border-t border-white/20 pt-2.5 text-[15px] font-semibold">
+              {[["On sale", shopHref({ sale: "1" })], ["Track order", signedIn ? ORDERS : `${LOGIN}?next=${ORDERS}`], ["Saved", "/components/customerComponents/wishlist"], ["Help", "/help"]].map(([name, href]) => <Link key={name} href={href} onClick={onClose} className="flex h-11 shrink-0 grow items-center justify-center rounded-full bg-white/12 px-3.5">{name}</Link>)}
+            </nav>
+          </div>
+        )}
         {shown && (
           <div className="category-menu flex overflow-hidden rounded-b-3xl bg-[#f4f3ee] shadow-2xl">
             <div className="flex w-[34%] shrink-0 flex-col overflow-y-auto overscroll-contain bg-[#1b1b1e] py-3 text-white sm:w-[270px] sm:p-3 lg:w-[300px]">

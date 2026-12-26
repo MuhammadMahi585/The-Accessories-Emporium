@@ -467,6 +467,20 @@ dd {
   }
 }
 
+/* Phones, upright or sideways, get the small icon tiles. */
+.category-tiles {
+  display: none;
+}
+@media (max-width: 639px), (max-height: 480px) {
+  .category-tiles {
+    display: block;
+    max-height: calc(100dvh - 9rem);
+    overflow-y: auto;
+  }
+  .category-menu {
+    display: none;
+  }
+}
 /* The chat button stays out of the way while the menu is open. */
 body:has(.category-menu) .chat-button {
   display: none;

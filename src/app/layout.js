@@ -1,4 +1,5 @@
 import { Archivo } from "next/font/google";
+import Script from "next/script";
 import VisitCounter from "./components/shared/VisitCounter";
 import { AuthProvider } from "./context/AuthContext";
 import { StoreProvider } from "./context/StoreContext";
@@ -28,9 +29,6 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <head>
         <meta name="google-adsense-account" content="ca-pub-3084047545747464"></meta>
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3084047545747464"
-        crossOrigin="anonymous"
-      />
       </head>
       <body className={`${archivo.variable} overflow-x-clip`}>
         <StructuredData data={storeData} />
@@ -38,6 +36,8 @@ export default function RootLayout({ children }) {
           <StoreProvider>{children}</StoreProvider>
           <VisitCounter />
         </AuthProvider>
+        {/* Ads wait until the page is ready, so they never slow it down. */}
+        <Script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3084047545747464" crossOrigin="anonymous" strategy="lazyOnload" />
       </body>
     </html>
   )

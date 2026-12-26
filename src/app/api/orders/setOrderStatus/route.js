@@ -6,6 +6,7 @@ import Orders from "@/app/models/orders";
 import Payment from "@/app/models/payment";
 import Product from "@/app/models/products";
 import { askForReview } from "@/app/lib/askForReview";
+import { shopChanged } from "@/app/lib/shopData";
 
 export async function PUT(request) {
   try {
@@ -55,6 +56,7 @@ export async function PUT(request) {
     if (status === "delivered" && order.status !== "delivered" && !order.statusDates?.delivered) {
       after(() => askForReview(order).catch((error) => console.error("Review request email failed:", error.message)));
     }
+    if (cancelling || reopening) shopChanged();
     return NextResponse.json({ success: true, status: updated.status });
   } catch (error) {
     return failure(error);
