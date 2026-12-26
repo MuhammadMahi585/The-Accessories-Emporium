@@ -1,3 +1,5 @@
+import { fromGoogleAd } from "./googleAds";
+
 // Where a visit came from, worked out from the page that linked here.
 export const CHANNELS = { search: "Search engine", ai: "AI tool", social: "Social media", ad: "Ad", site: "Other website", direct: "Typed in or unknown" };
 
@@ -40,7 +42,8 @@ const hostOf = (link) => {
 // referrer: the page before this one. search: the address's own ?utm_source=... part. own: this shop's host.
 export function sourceOf({ referrer = "", search = "", own = "" }) {
   const query = new URLSearchParams(search);
-  if (query.has("gclid") || /^(cpc|ppc|paid|paidsearch)$/i.test(query.get("utm_medium") || "")) return { channel: "ad", source: query.has("gclid") ? "Google Ads" : (query.get("utm_source") || "Ad").slice(0, 60) };
+  const googleAd = fromGoogleAd(search);
+  if (googleAd || /^(cpc|ppc|paid|paidsearch)$/i.test(query.get("utm_medium") || "")) return { channel: "ad", source: googleAd ? "Google Ads" : (query.get("utm_source") || "Ad").slice(0, 60) };
   const named = (query.get("utm_source") || "").toLowerCase().trim().slice(0, 60);
   const host = hostOf(referrer);
   for (const place of [named, host]) {

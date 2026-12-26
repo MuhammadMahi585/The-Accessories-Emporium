@@ -1,5 +1,6 @@
 import { Archivo } from "next/font/google";
 import Script from "next/script";
+import GoogleAdsTag from "./components/shared/GoogleAdsTag";
 import VisitCounter from "./components/shared/VisitCounter";
 import { AuthProvider } from "./context/AuthContext";
 import { StoreProvider } from "./context/StoreContext";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }) {
         <AuthProvider>
           <StoreProvider>{children}</StoreProvider>
           <VisitCounter />
+          <GoogleAdsTag />
         </AuthProvider>
         {/* Ads wait until the page is ready, so they never slow it down. */}
         <Script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3084047545747464" crossOrigin="anonymous" strategy="lazyOnload" />

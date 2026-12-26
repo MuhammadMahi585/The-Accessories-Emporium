@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { useStore } from '@/app/context/StoreContext'
 import { photoOf, productHref, rupees, SHOP, thumb } from '@/app/lib/format'
 import { fitFile } from '@/app/lib/fitFile'
+import { reportOrder } from '@/app/lib/googleAds'
 import { COD_NOTE, DELIVERY_NOTE, DELIVERY_PAGE, METHODS, RETURN_NOTE } from '@/app/lib/delivery'
 import QuantityPicker from '../../store/QuantityPicker'
 
@@ -198,6 +199,7 @@ export default function Cart() {
       })
 
       if (res.data.success) {
+        reportOrder(res.data.paymentId, totals.total)
         setTransactionId('')
         setMobileNumber('')
         setBankName('')

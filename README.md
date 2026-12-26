@@ -156,6 +156,7 @@ Put these in `.env`. That file is never uploaded to GitHub. Keep it private.
 | `SERPER_API_KEY` | No | Finding product photos by name, also for products added from Excel. Make one at [serper.dev](https://serper.dev) |
 | `BRAVE_SEARCH_API_KEY` | No | Another service for finding photos, used when `SERPER_API_KEY` is not set |
 | `GOOGLE_SITE_VERIFICATION` | No | Google Search Console |
+| `NEXT_PUBLIC_GOOGLE_ADS_TAG` | No | Reports each order to Google Ads. The `send_to` value of a Purchase conversion, like `AW-123456789/AbCdEf` |
 
 ## Tests
 

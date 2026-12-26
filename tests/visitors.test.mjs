@@ -16,6 +16,8 @@ test("each visit is credited to the right place", () => {
     [{ referrer: "https://l.instagram.com/" }, "social", "Instagram"],
     [{ referrer: "https://t.co/x" }, "social", "X"],
     [{ referrer: "https://www.google.com/", search: "?gclid=1" }, "ad", "Google Ads"],
+    [{ referrer: "https://www.google.com/", search: "?gad_source=1&gbraid=x" }, "ad", "Google Ads"],
+    [{ referrer: "https://www.google.com/", search: "?wbraid=x" }, "ad", "Google Ads"],
     [{ referrer: "https://blog.example.org/a" }, "site", "blog.example.org"],
     [{ referrer: "https://shop.test/x", own: "shop.test" }, "direct", "Typed in or unknown"],
     [{ referrer: "https://notgoogle.com/" }, "site", "notgoogle.com"],
