@@ -79,6 +79,20 @@ Add and edit products, set discounts, upload photos and make a 3D video from a p
 
 ![Add a product](./assets/readme/admin-add-product.jpg)
 
+### Excel
+
+**Download Excel** saves every product with its category, price and quantity.
+
+**Add from Excel** reads a sheet with the headings Product name, Price and Quantity. Category, Description and Photo link are optional.
+
+- New products get a photo from a web search. A photo is picked by itself only when its title or address has the same model. Otherwise the admin chooses one or uploads their own.
+- Products already in the shop get the new price and quantity, so a downloaded list can be changed in Excel and uploaded again.
+- Nothing is saved until the admin has checked it. Rows with a mistake are listed with the reason.
+
+One file can have up to 500 products. Finding photos needs the `SERPER_API_KEY` setting.
+
+![Adding products from Excel](./assets/readme/admin-excel.jpg)
+
 ### Ready to add
 
 27 keyboards, mice, headsets and more from A4Tech, Bloody, Logitech and Redragon, with photos, descriptions and features already filled in. Most have a suggested price. Type the stock, and they go in the shop.
@@ -139,7 +153,8 @@ Put these in `.env`. That file is never uploaded to GitHub. Keep it private.
 | `NEXT_PUBLIC_APP_URL` | When online | The site's own address, used in emails and search results |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | For email | Password reset and review emails |
 | `GEMINI_API_KEY` | No | Full answers in the Ask Beat chat. Without it, the chat gives simple built-in answers |
-| `BRAVE_SEARCH_API_KEY` | No | Finding product photos by name |
+| `SERPER_API_KEY` | No | Finding product photos by name, also for products added from Excel. Make one at [serper.dev](https://serper.dev) |
+| `BRAVE_SEARCH_API_KEY` | No | Another service for finding photos, used when `SERPER_API_KEY` is not set |
 | `GOOGLE_SITE_VERIFICATION` | No | Google Search Console |
 
 ## Tests
@@ -148,7 +163,7 @@ Put these in `.env`. That file is never uploaded to GitHub. Keep it private.
 npm test
 ```
 
-These cover prices, offers, cash on delivery, payments, form checks, search and the visitor count.
+These cover prices, offers, cash on delivery, payments, form checks, Excel files, search and the visitor count.
 
 ## Folders
 

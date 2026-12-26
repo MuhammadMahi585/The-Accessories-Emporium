@@ -66,8 +66,8 @@ export default function HomePage({ initial = null, initialOffers = [] }) {
             <ul className="flex flex-wrap gap-4 sm:gap-5">
               {more.map((group) => (
                 <li key={group.name} className="min-w-0 flex-1" style={{ flexBasis: `max(9.5rem, calc((100% - ${(perRow - 1) * 20}px) / ${perRow} - 1px))` }}>
-                  <Link href={shopHref({ category: group.name })} className={`group flex h-full flex-col gap-4 rounded-3xl bg-[var(--surface-2)] p-4 hover:bg-[#e9e9e5] ${more.length < 4 ? "sm:flex-row-reverse sm:items-center sm:justify-between sm:pl-6" : ""}`}>
-                    <span className={`flex h-28 items-center justify-center rounded-2xl bg-white p-2 ${more.length < 4 ? "sm:w-32 sm:shrink-0" : ""}`}><img src={thumb(group.photo, 256)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>
+                  <Link href={shopHref({ category: group.name })} className={`group flex h-full flex-col gap-4 rounded-3xl bg-[var(--surface-2)] p-4 hover:bg-[#e9e9e5] ${more.length < 4 ? "lg:flex-row-reverse lg:items-center lg:justify-between lg:pl-6" : ""}`}>
+                    <span className={`flex h-28 items-center justify-center rounded-2xl bg-white p-2 ${more.length < 4 ? "lg:w-32 lg:shrink-0" : ""}`}><img src={thumb(group.photo, 256)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>
                     <span className="min-w-0"><strong className="block text-xl leading-tight [overflow-wrap:anywhere]">{shortCategory(group.name)}</strong>{Number.isFinite(group.from) && <span className="mt-1 block">From {rupees(group.from)}</span>}</span>
                   </Link>
                 </li>

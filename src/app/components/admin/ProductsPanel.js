@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { FiPlus } from "react-icons/fi";
+import { FiDownload, FiPlus, FiUpload } from "react-icons/fi";
 import { photoOf, rupees, shortCategory, thumb } from "@/app/lib/format";
+import ExcelProducts, { downloadList } from "./ExcelProducts";
 import ProductEditor from "./ProductEditor";
 import ReadyProducts, { countReady } from "./ReadyProducts";
 import { AllVideos } from "./VideoMaker";
@@ -22,7 +23,9 @@ export default function ProductsPanel({ products, reload, startAdding }) {
   const [term, setTerm] = useState("");
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
+  const [excel, setExcel] = useState(false);
   if (!products) return <p role="status" className="rounded-2xl bg-white p-8">Loading products</p>;
+  if (excel) return <ExcelProducts products={products} onDone={reload} onClose={() => setExcel(false)} />;
   if (ready) return <ReadyProducts products={products} onDone={reload} onClose={() => setReady(false)} />;
 
   const categories = [...new Set(products.map((item) => item.category))].sort();
@@ -47,6 +50,8 @@ export default function ProductsPanel({ products, reload, startAdding }) {
         </select>
         <button type="button" onClick={() => { setMessage(""); setOpen("new"); }} className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--sun)] px-6 font-bold hover:bg-[var(--ink)] hover:text-white max-sm:w-full"><FiPlus className="text-xl" />Add a product</button>
         {countReady(products) > 0 && <button type="button" onClick={() => { setMessage(""); setReady(true); }} className="h-12 rounded-full border border-[var(--ink)] bg-white px-6 font-semibold hover:bg-[var(--ink)] hover:text-white max-sm:w-full">Ready to add ({countReady(products)})</button>}
+        <button type="button" onClick={() => { setMessage(""); setExcel(true); }} className="flex h-12 items-center justify-center gap-2 rounded-full border border-[var(--ink)] bg-white px-6 font-semibold hover:bg-[var(--ink)] hover:text-white max-sm:w-full"><FiUpload />Add from Excel</button>
+        <button type="button" disabled={!products.length} onClick={() => downloadList(products).catch(() => setMessage("The list didn't download. Please try again."))} className="flex h-12 items-center justify-center gap-2 rounded-full border border-[var(--ink)] bg-white px-6 font-semibold hover:bg-[var(--ink)] hover:text-white disabled:opacity-50 max-sm:w-full"><FiDownload />Download Excel</button>
       </div>
       <div role="group" aria-label="Show products" className="no-scrollbar flex max-w-full self-start overflow-x-auto rounded-full bg-white p-1">
         {FILTERS.map(([id, name, test]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`h-10 shrink-0 rounded-full px-4 font-semibold ${filter === id ? "bg-[var(--ink)] text-white" : "hover:bg-[var(--surface-2)]"}`}>{name} {found.filter(test).length}</button>)}
