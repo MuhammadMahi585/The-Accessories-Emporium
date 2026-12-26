@@ -1,230 +1,473 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f0e8;
-  --foreground: #181613;
-  --surface: #fffaf2;
-  --surface-2: #f5ecdf;
-  --ink-soft: #5f564c;
-  --brand: #e55812;
-  --brand-2: #ff8a3c;
-  --line: #e8dcc9;
-  --ring: rgba(229, 88, 18, 0.28);
+  --background: #ffffff;
+  --foreground: #111111;
+  --ink: #111111;
+  --ink-soft: #5c5c5c;
+  --surface: #ffffff;
+  --surface-2: #f3f3f1;
+  --line: #dededb;
+  --sun: #ffd21f;
+  --brand: #111111;
+  --brand-2: #111111;
+  --sale: #c4161c;
+  --ring: #2b6be0;
+  --head-bg: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta);
-  --font-mono: var(--font-space);
+  --font-sans: var(--font-archivo);
 }
 
-@keyframes pageEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-    filter: blur(8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes softFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(0, -12px, 0) rotate(1.5deg);
-  }
-}
-
-@keyframes driftGlow {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(14px, -10px, 0) scale(1.04);
-  }
-}
-
-@keyframes sweepShine {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-@keyframes staggerRise {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+@layer base {
 html {
   scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  border: 0;
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
-  min-height: 100vh;
+  font-family: var(--font-archivo), system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  background-image:
-    radial-gradient(circle at 15% 20%, rgba(255, 138, 60, 0.22) 0, transparent 35%),
-    radial-gradient(circle at 85% 15%, rgba(229, 88, 18, 0.12) 0, transparent 30%),
-    linear-gradient(180deg, #fff8ef 0%, #f4f0e8 48%, #efe5d6 100%);
 }
 
 h1,
 h2,
 h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-space), "Segoe UI", sans-serif;
-  letter-spacing: -0.02em;
+h4 {
+  letter-spacing: -0.015em;
 }
 
-* {
-  box-sizing: border-box;
+
+button:not(:disabled) {
+  cursor: pointer;
 }
 
-a {
-  color: inherit;
+}
+
+@layer components {
+.display {
+  font-weight: 800;
+  font-stretch: 114%;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
 }
 
 ::selection {
-  background: rgba(229, 88, 18, 0.25);
+  background: var(--sun);
+  color: var(--ink);
 }
 
-.glass-panel {
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow:
-    0 10px 30px rgba(24, 22, 19, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 
-.brand-button {
-  background: linear-gradient(120deg, var(--brand), var(--brand-2));
-  color: #fff;
-  transition: transform 0.2s ease, filter 0.2s ease;
-}
-
-.brand-button:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
-}
-
-.brand-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px var(--ring);
-}
-
+@layer components {
 .section-shell {
-  width: min(1180px, calc(100% - 2rem));
+  /* Fills wide screens, with a margin that grows from 16px on phones to 64px. */
+  width: min(1840px, calc(100% - 2 * clamp(1rem, 3.4vw, 4rem)));
   margin-inline: auto;
 }
 
-.ambient-grid {
-  position: relative;
-  overflow: hidden;
-}
-
-.ambient-grid::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(95, 86, 76, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(95, 86, 76, 0.06) 1px, transparent 1px);
-  background-size: 42px 42px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), transparent);
-  pointer-events: none;
-}
-
+/* Shared by the account, checkout and admin pages */
+.glass-panel,
 .surface-card {
-  border: 1px solid rgba(232, 220, 201, 0.9);
-  background: linear-gradient(180deg, rgba(255, 250, 242, 0.96), rgba(255, 255, 255, 0.84));
-  box-shadow: 0 18px 45px rgba(24, 22, 19, 0.08);
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 
-.page-enter {
-  animation: pageEnter 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.brand-button {
+  background: var(--ink);
+  color: #fff;
+  transition: background-color 0.15s ease;
 }
 
-.float-slow {
-  animation: softFloat 8s ease-in-out infinite;
+.brand-button:hover {
+  background: #333;
 }
 
-.float-medium {
-  animation: softFloat 6.5s ease-in-out infinite;
+.no-scrollbar {
+  scrollbar-width: none;
 }
 
-.glow-drift {
-  animation: driftGlow 10s ease-in-out infinite;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.shine-sweep {
-  background-size: 200% 100%;
-  animation: sweepShine 7s linear infinite;
 }
 
-.stagger-rise > * {
-  animation: staggerRise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+/* Tilting cards: --rx and --ry are set from the pointer in TiltCard */
+.tilt {
+  perspective: 900px;
 }
 
-.stagger-rise > *:nth-child(1) { animation-delay: 60ms; }
-.stagger-rise > *:nth-child(2) { animation-delay: 120ms; }
-.stagger-rise > *:nth-child(3) { animation-delay: 180ms; }
-.stagger-rise > *:nth-child(4) { animation-delay: 240ms; }
-.stagger-rise > *:nth-child(5) { animation-delay: 300ms; }
-.stagger-rise > *:nth-child(6) { animation-delay: 360ms; }
-.stagger-rise > *:nth-child(7) { animation-delay: 420ms; }
-.stagger-rise > *:nth-child(8) { animation-delay: 480ms; }
-
-.hover-lift {
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+.tilt-inner {
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.25s ease-out;
 }
 
-.hover-lift:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 20px 50px rgba(24, 22, 19, 0.12);
+.tilt-pop {
+  transition: transform 0.25s ease-out;
 }
 
-.pill-label {
-  display: inline-flex;
+.tilt:hover .tilt-pop {
+  transform: translateZ(38px);
+}
+
+.toast {
+  animation: toastIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tilt-inner,
+  .tilt:hover .tilt-pop {
+    transform: none;
+    transition: none;
+  }
+
+  .toast {
+    animation: none;
+  }
+}
+
+/* Short screens, such as a phone held sideways: the page scrolls normally, so every button can be reached. */
+
+@media (max-height: 500px) {
+  .store-header {
+    position: relative;
+  }
+}
+
+/* Curved shelf of products */
+.orbit {
+  perspective: 1400px;
+}
+
+.orbit-card {
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease;
+  box-shadow: 0 24px 40px -28px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .orbit-card {
+    transition: none;
+  }
+}
+
+/* Product photo on a solid box that turns */
+.box-stage {
+  --w: 250px;
+  --h: 268px;
+  --d: 62px;
+  perspective: 1300px;
+}
+
+.model-stage {
+  background: radial-gradient(circle at 50% 42%, #ffffff, #ecece8 78%);
+}
+
+.model-stage .box-ring {
+  top: 50%;
+}
+
+.box-ring {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 12px);
+  width: 330px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 5px solid var(--tone);
+  border-radius: 50%;
+  box-shadow: 0 0 60px -6px var(--tone), inset 0 0 60px -14px var(--tone);
+}
+
+@media (min-width: 640px) {
+  .box-stage {
+    --w: 320px;
+    --h: 370px;
+    --d: 80px;
+  }
+
+  .box-ring {
+    top: calc(50% - 20px);
+    width: 450px;
+  }
+}
+
+.box {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.box-face {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: var(--h);
+  margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
+  backface-visibility: hidden;
+}
+
+.box-front {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  border: 1px solid rgba(232, 220, 201, 0.95);
-  background: rgba(255, 250, 242, 0.82);
-  color: var(--ink-soft);
-  border-radius: 999px;
-  padding: 0.55rem 0.95rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  justify-content: center;
+  padding: 10px;
+  background: #fff;
+  transform: translateZ(calc(var(--d) / 2));
+}
+
+.box-front img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.box-back {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px;
+  background: #242427;
+  transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+}
+
+.box-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--d);
+  margin-left: calc(var(--d) / -2);
+  background: color-mix(in srgb, var(--tone) 86%, #000);
+  color: var(--spine-text);
+}
+
+.box-side span {
+  max-height: 88%;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.box-left {
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+}
+
+.box-right {
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+}
+
+.box-top,
+.box-bottom {
+  height: var(--d);
+  margin-top: calc(var(--d) / -2);
+  background: #d9d9d5;
+}
+
+.box-top {
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+
+.box-bottom {
+  background: #55555a;
+  transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
+}
+
+.quick-look {
+  width: min(920px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  border-radius: 20px;
+  background: #fff;
+  color: #111;
+}
+
+.quick-look[open] {
+  animation: quickIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.quick-look::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
+
+@keyframes quickIn {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateX(14deg) scale(0.92);
+  }
+}
+
+
+.tilt-inner {
+  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+}
+
+@media (hover: hover) {
+  .tilt:hover .tilt-inner {
+    box-shadow: 0 26px 34px -24px rgb(0 0 0 / 0.5);
+  }
+}
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-look[open] {
+    animation: none;
+  }
+}
+
+/* Account pages */
+.auth-stage {
+  background: radial-gradient(ellipse 48% 80% at 28% 48%, color-mix(in srgb, var(--tone) 26%, #0c0c0d), #0c0c0d 100%);
+}
+
+.auth-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: min(78%, 520px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.auth-sheet {
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
+}
+
+.auth-sheet input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 40px #fff inset;
+}
+
+/* Edge draws its own eye button next to ours. */
+.auth-password::-ms-reveal {
+  display: none;
+}
+
+h1,
+h2,
+h3,
+dd {
+  overflow-wrap: anywhere;
+}
+
+/* iPhones zoom the whole page in when a field's text is under 16px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Very short phones have no room for the small line above the headline. */
+
+.product-editor {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(1180px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  color: #111;
+}
+
+.product-editor::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-editor[open] {
+    animation: editor-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes editor-in {
+  from {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+}
+
+.admin-hero {
+  background: radial-gradient(ellipse 45% 90% at 78% 48%, color-mix(in srgb, var(--tone) 42%, #0c0c0d), #0c0c0d 100%);
+}
+
+/* A phone lying on its side has no height to spare, so the form comes first. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .auth-product {
+    display: none;
+  }
+
+  .auth-stage {
+    padding-top: 1.5rem;
+  }
+}
+
+/* The chat button never sits on a field that is being filled in on a phone. */
+@media (max-width: 640px) {
+  body:has(main :is(input, textarea, select):focus) .chat-button {
+    display: none;
+  }
+}
+
+/* Home page */
+.shelf-card:hover img {
+  transform: scale(1.05);
+}
+
+
+/* The "All categories" menu is as tall as its content and scrolls inside when the screen is short. */
+.category-menu {
+  max-height: calc(100dvh - 140px);
+}
+
+@media (min-width: 1024px) {
+  .category-menu {
+    max-height: calc(100dvh - 100px);
+  }
+}
+
+/* The chat button stays out of the way while the menu is open. */
+body:has(.category-menu) .chat-button {
+  display: none;
 }

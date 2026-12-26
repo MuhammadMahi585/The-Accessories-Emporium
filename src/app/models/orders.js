@@ -1,4 +1,4 @@
-const { default: mongoose } = require("mongoose");
+import mongoose from "mongoose";
 
 const orderSchema = new mongoose.Schema({
     user: { 
@@ -22,7 +22,7 @@ const orderSchema = new mongoose.Schema({
     },    
     paymentMethod: {
       type: String,
-      enum: ["JazzCash", "EasyPaisa", "Bank"],
+      enum: ["COD", "JazzCash", "EasyPaisa", "Bank"],
       default: "JazzCash"
     },
     paymentStatus: {
@@ -42,8 +42,21 @@ const orderSchema = new mongoose.Schema({
       enum: ["pending", "processing", "shipped", "delivered", "cancelled"],
       default: "pending"
     },
+    couponCode: { type: String, default: "" },
+    couponDiscount: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
+    // Paid to the rider on top of the total. Empty until the shop has set it.
+    deliveryCharge: { type: Number, min: 0, default: null },
+    courier: { type: String, default: "" },
     trackingNumber: String,
+    // When the order reached each status, for the tracking page.
+    statusDates: {
+      pending: Date,
+      processing: Date,
+      shipped: Date,
+      delivered: Date,
+      cancelled: Date,
+    },
   }, { timestamps: true });
 
   const Orders = mongoose.models.Orders || mongoose.model("Orders", orderSchema);

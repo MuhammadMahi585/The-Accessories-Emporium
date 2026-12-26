@@ -19,49 +19,8 @@ const productSchema = new mongoose.Schema({
   category: {
     type: String,
     required: [true, "Product category is required"],
-    enum: {
-     values: [
-      "Laptops",
-      "Laptops | Used",
-      "Laptop Accessories",
-      "Cameras | Drones",
-      "Cartridges & Toners",
-      "Casing",
-      "Cooling Solutions",
-      "Desktop Computers",
-      "Gaming Consoles",
-      "Gaming Products",
-      "Graphic Cards",
-      "Graphic Tablets",
-      "Hard Drives",
-      "Headsets | Headphones | Mic",
-      "Keyboard",
-      "LCD/LED Monitors",
-      "Memory Cards",
-      "Memory Module / RAM",
-      "Motherboards",
-      "Mouse",
-      "Network Products",
-      "Peripherals / Misc",
-      "Power Supply",
-      "Presenters",
-      "Printers",
-      "Processors",
-      "Projectors",
-      "Scanner",
-      "Smart Watches",
-      "Softwares",
-      "Solid-State Drives (SSD)",
-      "Speakers",
-      "Tablet PC",
-      "Tablet Accessories",
-      "TV Devices | Streaming Media Players",
-      "USB Flash Drives",
-      "Used Products",
-      "Other"
-    ],
-      message: "{VALUE} is not a valid category"
-    }
+    trim: true,
+    maxlength: [60, "Use 60 characters or fewer for the category"]
   },
   subcategory: {
     type: String,
@@ -78,6 +37,23 @@ const productSchema = new mongoose.Schema({
     trim: true,
     default: ""
   },
+  // Percent off this product. Leave the end date empty to keep it running.
+  discountPercent: {
+    type: Number,
+    min: [0, "Discount cannot be negative"],
+    max: [90, "Discount cannot be more than 90 percent"],
+    default: 0
+  },
+  discountEndsAt: {
+    type: Date,
+    default: null
+  },
+  // Short facts such as "Storage: 64 GB", shown as a list on the product page.
+  features: [{ type: String, trim: true, maxlength: 160 }],
+  // Photos taken around the product, in order, for the 360 degree viewer.
+  spinImages: [{ type: String }],
+  // Short turning video shown on the product page.
+  videoUrl: { type: String, default: "" },
   images: [{
     type: String,
     required: [true, "At least one product image is required"]

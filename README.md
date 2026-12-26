@@ -1,152 +1,171 @@
-# Emporium Accessories Web Application
+# AE Online
 
+An online shop for computer accessories in Rawalpindi, Pakistan. Customers can look at products in 3D, pay cash on delivery and track their orders. The shop owner runs everything from an admin panel.
 
-- 🌐 Live site: [the-accessories-emporium.vercel.app](https://the-accessories-emporium.vercel.app)
+**Live site:** [the-accessories-emporium.vercel.app](https://the-accessories-emporium.vercel.app)
 
-- 🔒 Role‑based authentication (Admin & Customer)
-- 🎨 Responsive, Tailwind‑CSS UI
-- 📊 Informational sections (Owner, Team, Branches, Why Join Us, Testimonials)
-- 📱 Sticky side panels and clean layouts
-- 📁 Easy image management via the `assets` folder
+![Home page](./assets/readme/home.jpg)
 
----
+## Contents
 
+- [For customers](#for-customers)
+- [For the shop owner](#for-the-shop-owner)
+- [On a phone](#on-a-phone)
+- [Built with](#built-with)
+- [Run it on your computer](#run-it-on-your-computer)
+- [Settings](#settings)
+- [Tests](#tests)
+- [Folders](#folders)
+- [Put it online](#put-it-online)
 
-## Table of Contents
+## For customers
 
-1. [Demo](#demo)
-2. [Features](#features)
-3. [Tech Stack](#tech-stack)
-4. [Getting Started](#getting-started)
+### Find a product
 
----
+A menu with every category and brand, filters for brand, price and stock, and a 3D shelf view. The search finishes words, understands spelling mistakes and prices ("mouse under 3000"), and suggests what to look for.
 
-## Demo
+![Categories menu](./assets/readme/menu.jpg)
 
-### Authentication
+![All products](./assets/readme/shop.jpg)
 
-#### Login Page
-![Login Page](./assets/login.png)
+### Look at it closely
 
-#### SignUp Page
-![SignUp Page](./assets/signup.png)
+Each product can be turned in 3D, shaped from its own photo. Products photographed in their packet are shown as a 3D box. There is also a zoom view and, where one has been made, a turning video. Below that are its features, reviews from customers and similar products.
 
-#### Forgot Password Page
-![Forgot Password Page](./assets/forgetPassword.png)
+![Product page](./assets/readme/product.jpg)
 
-<!-- ### Power BI Analytics -->
+### Order it
 
-<!-- #### Products Analytics Pages
-![Products Analytics Page](./assets/Analytics.png) -->
+Customers can pay cash on delivery, or by JazzCash, EasyPaisa or bank transfer with a receipt. Coupon codes work in the cart.
 
-#### Studio View Analytics
-![Studio View Analytics](./assets/StudioViewAnalytics.png)
+![Cart](./assets/readme/cart.jpg)
 
-### Customer Functionalities
+![Checkout with cash on delivery](./assets/readme/checkout.jpg)
 
-#### Home Page 
-![Home Page Customer](./assets/HomePageCustomer.png)
+### Delivery and returns
 
-#### Product View Page 
-![Product View Page Customer](./assets/productViewPage.png)
+- Delivery charges are separate from the product price. The shop calls to confirm the order and the charge.
+- Customers check the product when they collect it. If there is any problem with it, they give it back to the delivery rider.
 
-#### Product Search and Filter Page 
-![Product Search Page Customer](./assets/SortProduct.png)
+![Delivery and returns](./assets/readme/delivery-and-returns.jpg)
 
-#### Cart Page 
-![Cart Page Customer](./assets/CartProduct.png)
+### Follow the order
 
-#### Orders Page 
-![Orders Page Customer](./assets/OrderCustomerPage.png)
+Every step from placed to delivered, a receipt to download, and a reminder to review what they bought. Only customers who bought a product can review it.
 
-#### User Profile Page
-![User Profile Page](./assets/userProfile.png)
+![Orders](./assets/readme/orders.jpg)
 
-### Admin Functionalities
+![Sign in](./assets/readme/sign-in.jpg)
 
-#### Add Product Page
-![Add Product Page](./assets/addProduct.png)
+## For the shop owner
 
-#### Product Listing and Edit Page
-![Product Listing and Edit Page](./assets/productsAdminPage.png)
+### Overview
 
-#### Product Preview Modal
-![Product Preview Modal](./assets/ProductPreview.png)
+Sales, orders and best sellers for any period, with a download for Excel. A Visitors page shows how many people came and from where.
 
-#### Search and Sort by Category
-![Search and Sort by Category](./assets/SortProduct.png)
+![Admin overview](./assets/readme/admin-overview.jpg)
 
-#### Orders Page
-![Orders Page](./assets/ordersAdminPage.png)
+### Orders
 
-### Extra Application Screens
+Check new orders, enter the delivery charge, confirm or refuse, and update the delivery status.
 
-#### AI Assistant
-![AI Assistant](./assets/AIassistant.png)
+![Admin orders](./assets/readme/admin-orders.jpg)
 
----
+### Products
 
-## Features
+Add and edit products, set discounts, upload photos and make a 3D video from a photo.
 
-# Functional Features
-- **User Signup & Login** (JWT in HTTP‑only cookies)
-- **Forgot Password & Reset Flow**: Users can request a reset link by email and securely set a new password.
-- **Role Guarding**: Separate dashboards for `admin` and `customer`
-- **Customer Home Page**: A storefront landing page with featured categories and quick access to products and orders.
-- **Product Details Page**: View detailed information about a product, including images, price, description, stock, and multiple preview images.
-- **Product Search and Filtering**: Search products by name and filter them by category on the customer products page.
-- **Shopping Cart**: Add products to the shopping cart, view cart details, and place orders with a shipping address.
-- **Local Payment Submission**: Checkout supports JazzCash, EasyPaisa, and Bank Transfer with payment reference and proof upload.
-- **Payment Review Workflow**: Admin can approve or reject submitted payments before order processing.
-- **Customer Payment Tracking**: Customers can view payment submission status and review results.
-- **Order Tracking**: Review customer order history and track statuses such as pending, processing, shipped, delivered, and cancelled.
-- **Profile Page**: Separate customer profile page with account details and order summary.
-- **Admin Product Management**: Add products, edit pricing and stock, update display images, and manage catalog listings.
-- **Admin Analytics Studio**: View revenue, stock, fulfillment, category sales, weekday demand, and top products.
-- **AI Assistant**: Use the Beat assistant for product guidance, order help, contact info, and store navigation.
+![Admin products](./assets/readme/admin-products.jpg)
 
-# Additional Feature
-- **Informational Sections**: Owner, Manager, Team members, Branches, Why Join Us, Testimonials
-- **Footer**: Contact info, quick links, social media icons
-- **Mobile‑friendly**: Tailwind CSS grid and responsive utilities
-- **Responsive Design**: Works seamlessly across all device sizes
+![Add a product](./assets/readme/admin-add-product.jpg)
 
+### Ready to add
 
+27 keyboards, mice, headsets and more from A4Tech, Bloody, Logitech and Redragon, with photos, descriptions and features already filled in. Most have a suggested price. Type the stock, and they go in the shop.
 
----
+![Products ready to add](./assets/readme/admin-ready-to-add.jpg)
 
-## Tech Stack
+The panel also has pages for offers with coupon codes and for managing admins.
 
-- **Framework**: Next.js App Router
-- **UI**: React, Tailwind CSS
-- **State**: React Context API
-- **API Requests**: Axios
-- **Auth**: JWT with HTTP‑only cookies
-- **Database**: MongoDB via Mongoose
+## On a phone
 
+<p>
+  <img src="./assets/readme/phone-home.jpg" alt="Home page on a phone" width="260">
+  <img src="./assets/readme/phone-product.jpg" alt="Product page on a phone" width="260">
+  <img src="./assets/readme/phone-cart.jpg" alt="Cart on a phone" width="260">
+</p>
 
----
+## Built with
 
-## Getting Started
+| Part | Tool |
+| --- | --- |
+| Website and API | Next.js 16 (App Router), React 19 |
+| Design | Tailwind CSS 4 |
+| 3D | Three.js |
+| Database | MongoDB with Mongoose |
+| Sign-in | JWT in HTTP-only cookies, passwords hashed with bcrypt |
+| Photos and videos | Vercel Blob |
+| Email | Nodemailer |
 
-### Prerequisites
+## Run it on your computer
 
-- Node.js v16+
-- npm or Yarn
+You need [Node.js](https://nodejs.org) 22 or newer and a MongoDB database.
 
-### Installation
+```bash
+git clone https://github.com/MuhammadMahi585/The-Accessories-Emporium.git
+cd The-Accessories-Emporium
+npm install
+```
 
-1. **Clone** the repo:
-   ```bash
-   git clone https://github.com/MuhammadMahi585/The-Accessories-Emporium.git
-   
-## Install dependencies:
+Create a file named `.env` in the project folder with the settings below, then start the site:
 
-npm i
-
-## Run the website
-
+```bash
 npm run dev
+```
 
+Open [http://localhost:3000](http://localhost:3000).
+
+**First admin:** create a normal account on the site, then change that user's `type` from `customer` to `admin` in the database. The Admins page lists every admin and can remove their access.
+
+## Settings
+
+Put these in `.env`. That file is never uploaded to GitHub. Keep it private.
+
+| Name | Needed | What it is for |
+| --- | --- | --- |
+| `MONGODB_URI` | Yes | Address of the MongoDB database |
+| `JWT_SECRET` | Yes | A long random text that protects sign-ins |
+| `BLOB_READ_WRITE_TOKEN` | Yes | Saving photos, videos and payment receipts |
+| `NEXT_PUBLIC_APP_URL` | When online | The site's own address, used in emails and search results |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | For email | Password reset and review emails |
+| `GEMINI_API_KEY` | No | Full answers in the Ask Beat chat. Without it, the chat gives simple built-in answers |
+| `BRAVE_SEARCH_API_KEY` | No | Finding product photos by name |
+| `GOOGLE_SITE_VERIFICATION` | No | Google Search Console |
+
+## Tests
+
+```bash
+npm test
+```
+
+These cover prices, offers, cash on delivery, payments, form checks, search and the visitor count.
+
+## Folders
+
+```
+src/app
+  api           server routes: products, cart, orders, payments, reviews
+  components    pages and parts of the screen
+    store       home, shop and product pages
+    admin       admin panel
+  lib           shared rules: prices, delivery, sign-in, search
+  models        database models
+tests           automatic tests
+assets/readme   pictures used on this page
+```
+
+## Put it online
+
+The site runs on Vercel. Import the GitHub repository there, add the settings from the table above, and deploy. Each push to `main` publishes a new version.
 
 

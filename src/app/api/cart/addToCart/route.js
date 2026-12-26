@@ -1,52 +1,29 @@
-import { getUserId } from "@/app/lib/getUserId";
-import dbConnect from "@/app/lib/db";
-import User from "@/app/models/user";
 import { NextResponse } from "next/server";
+import { ApiError, failure, objectId, readJson } from "@/app/lib/api";
+import { requireUser } from "@/app/lib/requireAdmin";
 import Product from "@/app/models/products";
+import User from "@/app/models/user";
 
 export async function POST(request) {
-  await dbConnect();
-  const { productId, quantity } = await request.json();
+  try {
+    const { userId } = await requireUser();
+    const body = await readJson(request);
+    const productId = objectId(body.productId, "Product");
+    const { quantity } = body;
+    if (!Number.isInteger(quantity) || quantity < 1) throw new ApiError("Quantity must be at least 1.");
 
-  const user = await getUserId();
+    const product = await Product.findById(productId).lean();
+    if (!product || product.stock < quantity) return NextResponse.json({ ProductoutOfStock: true });
 
-  if (!user) {
-    return NextResponse.json({ unauthorized: true }, { status: 401 });
+    const customer = await User.findOne({ _id: userId, "cart.product": productId }).lean();
+    if (customer) {
+      const line = customer.cart.find((item) => String(item.product) === productId);
+      await User.updateOne({ _id: userId, "cart.product": productId }, { $set: { "cart.$.quantity": Math.min((line?.quantity || 0) + quantity, product.stock) } });
+    } else {
+      await User.findByIdAndUpdate(userId, { $push: { cart: { product: productId, quantity } } });
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return failure(error);
   }
-
-
-  const product = await Product.findById(productId);
-  if (!product || product.stock < quantity) {
-    return NextResponse.json({ ProductoutOfStock: true });
-  }
-
-
-  const userDoc = await User.findOne({
-    _id: user.userId,
-    "cart.product": productId,
-  });
-
-  if (userDoc) {
-    const existingItem = userDoc.cart.find(
-      (item) => item.product.toString() === productId
-    );
-    const newQuantity = (existingItem?.quantity || 0) + quantity;
-
-    await User.updateOne(
-      { _id: user.userId, "cart.product": productId },
-      { $set: { "cart.$.quantity": newQuantity } }
-    );
-  } else {
-  
-    await User.findByIdAndUpdate(user.userId, {
-      $push: {
-        cart: {
-          product: productId,
-          quantity: quantity || 1,
-        },
-      },
-    });
-  }
-  
-  return NextResponse.json({ success: true });
 }

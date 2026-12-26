@@ -38,7 +38,6 @@ export function AuthProvider({ children }) {
                     isLoading: false,
                     error: null
                 })
-                console.log(auth)
             } catch (error) {
                 console.error('Authentication check error:', error)
                 setAuth({

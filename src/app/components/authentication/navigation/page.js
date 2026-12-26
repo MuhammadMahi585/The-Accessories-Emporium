@@ -54,7 +54,7 @@ export default function PublicNavigation() {
                 className="list-none"
               >
                 <motion.button
-                  onClick={() => router.push('/components/customerComponents/products')}
+                  onClick={() => router.push('/shop')}
                   className="flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 transition hover:bg-white/70 hover:text-stone-900 sm:px-4"
                   whileHover={{ y: -2, scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}

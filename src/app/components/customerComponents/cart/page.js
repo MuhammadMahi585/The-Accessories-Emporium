@@ -4,26 +4,27 @@ import CustomerLayout from '@/app/components/dashboard/customer/layout'
 import { useAuth } from '@/app/context/AuthContext'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
-import {
-  FiAlertCircle,
-  FiArrowRight,
-  FiCheckCircle,
-  FiInfo,
-  FiMapPin,
-  FiPackage,
-  FiShield,
-  FiShoppingCart,
-  FiTrash2,
-  FiTruck,
-} from 'react-icons/fi'
-import 'primeicons/primeicons.css'
+import { FiTrash2 } from 'react-icons/fi'
+import Link from 'next/link'
+import { useStore } from '@/app/context/StoreContext'
+import { photoOf, productHref, rupees, SHOP, thumb } from '@/app/lib/format'
+import { fitFile } from '@/app/lib/fitFile'
+import { COD_NOTE, DELIVERY_NOTE, DELIVERY_PAGE, METHODS, RETURN_NOTE } from '@/app/lib/delivery'
+import QuantityPicker from '../../store/QuantityPicker'
 
 export default function Cart() {
   const router = useRouter()
   const { auth } = useAuth()
+  const { refreshCart, notify } = useStore()
 
   const [cart, setCart] = useState([])
-  const [statusSummary, setStatusSummary] = useState(null)
+  const [totals, setTotals] = useState(null)
+  const [loaded, setLoaded] = useState(false)
+  const [codeInput, setCodeInput] = useState('')
+  const [coupon, setCoupon] = useState('')
+  const [updating, setUpdating] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [shippingAddress, setShippingAddress] = useState({
     street: '',
     city: '',
@@ -31,24 +32,21 @@ export default function Cart() {
     postalCode: '',
     country: '',
   })
-  const [paymentMethod, setPaymentMethod] = useState('JazzCash')
+  const [paymentMethod, setPaymentMethod] = useState('COD')
   const [transactionId, setTransactionId] = useState('')
   const [mobileNumber, setMobileNumber] = useState('')
   const [bankName, setBankName] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
-  const [paymentProofFile, setPaymentProofFile] = useState(null)
+  const [proofName, setProofName] = useState('')
   const [paymentProofUrl, setPaymentProofUrl] = useState('')
   const [isProofUploading, setIsProofUploading] = useState(false)
+  const [proofError, setProofError] = useState('')
   const [submissionMessage, setSubmissionMessage] = useState('')
-  const [submissionType, setSubmissionType] = useState('payment')
-  const [orderConfirmed, setOrderConfirmed] = useState(false)
-  const [originalCartQuantities, setOriginalCartQuantities] = useState({})
-  const [originalProductNames, setOriginalProductNames] = useState({})
 
   useEffect(() => {
     if (auth?.isLoading) return
     if (!auth || auth.isAuthenticated === false) {
-      router.replace('/components/authentication/login')
+      router.replace('/components/authentication/login?next=/components/customerComponents/cart')
       return
     }
     if (auth.role === 'admin') {
@@ -68,44 +66,57 @@ export default function Cart() {
     try {
       const res = await axios.get('/api/getUserAddress')
       if (res.data.success) setShippingAddress(res.data.address)
+      if (/^03\d{9}$/.test(res.data.number || '')) setMobileNumber((typed) => typed || res.data.number)
     } catch {
       console.log('error occurred while fetching address')
     }
   }
 
-  const fetchCart = async () => {
+  const fetchCart = async (code = coupon) => {
     try {
-      const res = await axios.get('/api/cart/getCartItems')
-      if (res.data.unauthorized) {
-        router.replace('/components/authentication/login')
-        window.location.reload()
-      } else if (res.data.isCartEmpty) {
-        setCart([])
-        setOriginalCartQuantities({})
-        setOriginalProductNames({})
-      } else if (res.data.success) {
+      const res = await axios.get('/api/cart/getCartItems', { params: code ? { code } : {} })
+      if (res.data.success) {
         setCart(res.data.cartProducts)
-
-        const initialQuantities = {}
-        const productNames = {}
-        res.data.cartProducts.forEach(({ product, quantity }) => {
-          initialQuantities[product._id] = quantity
-          productNames[product._id] = product.name
-        })
-        setOriginalCartQuantities(initialQuantities)
-        setOriginalProductNames(productNames)
+        setTotals(res.data.totals)
+        setCoupon(res.data.totals.coupon?.code || '')
+      } else {
+        setCart([])
+        setTotals(null)
+        setCoupon('')
       }
+      refreshCart()
     } catch (error) {
-      console.log('Error occurred while fetching a cart: ', error)
+      if (error.response?.status === 401) router.replace('/components/authentication/login?next=/components/customerComponents/cart')
+      else setFormError("Your cart didn't load. Refresh the page to try again.")
+    } finally {
+      setLoaded(true)
     }
   }
 
-  const totalAmount = cart.reduce(
-    (sum, item) => sum + item.product.price * (item.quantity ?? 1),
-    0
-  )
+  const changeQuantity = async (productId, quantity) => {
+    setUpdating(true)
+    try {
+      await axios.put('/api/cart/updateQuantity', { productId, quantity })
+    } catch (error) {
+      notify(error.response?.data?.message || "The quantity didn't change. Please try again.")
+    }
+    await fetchCart()
+    setUpdating(false)
+  }
+
+  const applyCoupon = (event) => {
+    event.preventDefault()
+    fetchCart(codeInput.trim())
+  }
+
+  const removeCoupon = () => {
+    setCodeInput('')
+    fetchCart('')
+  }
+
   const isMobileWallet = ['JazzCash', 'EasyPaisa'].includes(paymentMethod)
   const isBankTransfer = paymentMethod === 'Bank'
+  const isCash = paymentMethod === 'COD'
   const localPaymentGuides = {
     JazzCash: {
       title: 'JazzCash Checkout Steps',
@@ -135,33 +146,23 @@ export default function Cart() {
     }
   }
 
-  const uploadPaymentProof = async (selectedFile) => {
-    const uploadFormData = new FormData()
-    uploadFormData.append('file', selectedFile)
-
-    const response = await axios.post('/api/upload', uploadFormData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    })
-
-    return response.data.url
-  }
-
-  const handlePaymentProofUpload = async () => {
-    if (!paymentProofFile) {
-      alert('Please select a proof file first!')
-      return
-    }
-
+  // Uploads as soon as a receipt is chosen.
+  const uploadProof = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setProofError('')
+    setFormError('')
+    setPaymentProofUrl('')
+    setProofName(file.name)
+    setIsProofUploading(true)
     try {
-      setIsProofUploading(true)
-      const url = await uploadPaymentProof(paymentProofFile)
-      setPaymentProofUrl(url)
-      setPaymentProofFile(null)
+      const form = new FormData()
+      form.append('file', await fitFile(file))
+      setPaymentProofUrl((await axios.post('/api/upload', form)).data.url)
     } catch (error) {
-      console.error('Payment proof upload failed:', error)
-      alert(error.response?.data?.error || 'Proof upload failed')
+      setProofName('')
+      setProofError(error.response?.data?.message || (error.isAxiosError ? '' : error.message) || "The receipt didn't upload. Please try again.")
     } finally {
       setIsProofUploading(false)
     }
@@ -169,65 +170,50 @@ export default function Cart() {
 
   const placeOrder = async () => {
     setSubmissionMessage('')
+    const missing =
+      (isCash && !/^03\d{9}$/.test(mobileNumber.trim()) && 'Enter the mobile number we can call, like 03001234567.') ||
+      (!isCash && !transactionId.trim() && `Enter your ${paymentMethod} transaction ID.`) ||
+      (isMobileWallet && !/^03\d{9}$/.test(mobileNumber.trim()) && 'Enter the mobile number you paid from, like 03001234567.') ||
+      (isBankTransfer && !bankName.trim() && 'Enter your bank name.') ||
+      (isBankTransfer && !accountNumber.trim() && 'Enter the account number you paid from.') ||
+      (!isCash && isProofUploading && 'Your receipt is still uploading. Try again in a moment.') ||
+      (!isCash && !paymentProofUrl && 'Choose a photo or PDF of your receipt.') ||
+      ((!shippingAddress.street?.trim() || !shippingAddress.city?.trim()) && 'Enter your street and city for delivery.')
 
+    setFormError(missing || '')
+    if (missing) return
+
+    setIsSubmitting(true)
     try {
-      if (!transactionId.trim()) {
-        alert(`Please enter your ${paymentMethod} transaction ID.`)
-        return
-      }
-
-      if (isMobileWallet && !mobileNumber.trim()) {
-        alert(`Please enter the mobile number used for ${paymentMethod}.`)
-        return
-      }
-
-      if (isBankTransfer && !bankName.trim()) {
-        alert('Please enter your bank name.')
-        return
-      }
-
-      if (isBankTransfer && !accountNumber.trim()) {
-        alert('Please enter the bank account number used for the transfer.')
-        return
-      }
-
-      if (!paymentProofUrl) {
-        alert('Please upload your payment proof first.')
-        return
-      }
-
       const res = await axios.post('/api/payments/create', {
         paymentMethod,
-        transactionId,
+        transactionId: transactionId.trim(),
         paymentProofUrl,
-        mobileNumber,
+        mobileNumber: mobileNumber.trim(),
         bankName,
         accountNumber,
         shippingAddress,
+        couponCode: coupon,
+        expectedTotal: totals.total,
       })
 
       if (res.data.success) {
-        setCart([])
-        setStatusSummary(null)
-        setOrderConfirmed(false)
-        setOriginalCartQuantities({})
-        setOriginalProductNames({})
         setTransactionId('')
         setMobileNumber('')
         setBankName('')
         setAccountNumber('')
-        setPaymentProofFile(null)
+        setProofName('')
         setPaymentProofUrl('')
-        setSubmissionType('payment')
-        setSubmissionMessage(`Your ${paymentMethod} payment has been submitted for review. We will create your order after admin approval.`)
-        fetchCart()
-        return
+        setCodeInput('')
+        setSubmissionMessage(isCash ? 'Your order is in. We will call you to confirm it and tell you the delivery charge.' : `Your ${paymentMethod} payment has been submitted. We'll create your order once it's approved.`)
+        await fetchCart('')
+        window.scrollTo({ top: 0 })
       }
-
-      alert(res.data.message || 'Failed to submit payment')
     } catch (error) {
-      console.log('Error placing order:', error.message)
-      alert('An error occurred while placing your order.')
+      setFormError(error.response?.data?.message || (isCash ? "Your order wasn't placed. Please try again." : "Your payment wasn't submitted. Please try again."))
+      if (error.response?.data?.priceChanged) await fetchCart()
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -236,443 +222,163 @@ export default function Cart() {
       const res = await axios.delete('/api/cart/removeFromCart', { data: { itemId } })
       if (res.data.success) {
         await fetchCart()
-        setStatusSummary(null)
-        setOrderConfirmed(false)
       }
     } catch (error) {
-      console.error('Error removing item from cart', error)
+      notify(error.response?.data?.message || "That item wasn't removed. Please try again.")
     }
   }
 
-  if (auth?.isLoading) {
-    return <div className="flex justify-center items-center h-screen bg-gray-700">
-      <i className="pi pi-spin pi-spinner" style={{ fontSize: '2rem' }}></i>
-    </div>
+  if (auth?.isLoading || (auth?.isAuthenticated && !loaded)) {
+    return <CustomerLayout><div className="section-shell min-h-[60vh] py-10"><h1 className="display mb-8 text-3xl sm:text-4xl">Your cart</h1><p role="status">Loading your cart</p></div></CustomerLayout>
   }
 
   if (!auth?.isAuthenticated) return null
 
-  const content = (
-    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
-      <div className="section-shell">
-        <div className="surface-card overflow-hidden rounded-[2rem]">
-          <div className="border-b border-[var(--line)] bg-[linear-gradient(120deg,#fff5e8_0%,#fffaf4_45%,#f6e8d4_100%)] px-6 py-8 sm:px-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <span className="pill-label mb-4">
-                  <FiShoppingCart className="text-[var(--brand)]" />
-                  Cart Overview
-                </span>
-                <h1 className="text-3xl font-extrabold text-stone-900 sm:text-4xl">Your shopping cart</h1>
-                <p className="mt-3 max-w-2xl text-sm text-stone-600 sm:text-base">
-                  Review your selected items, confirm delivery details, and place your order with confidence.
-                </p>
-              </div>
+  const input = 'h-12 w-full rounded-md border border-[#8a8a86] bg-white px-3.5 text-base'
+  const label = 'flex flex-col gap-1.5 text-[15px] font-medium'
+  const guide = localPaymentGuides[paymentMethod]
+  const addressFields = [['street', 'Street'], ['city', 'City'], ['state', 'Province'], ['postalCode', 'Postal code'], ['country', 'Country']]
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  { label: 'Items in cart', value: cart.length },
-                  { label: 'Order total', value: `Rs. ${totalAmount.toLocaleString()}` },
-                  { label: 'Delivery mode', value: 'Standard' },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-2xl border border-[var(--line)] bg-white/75 px-4 py-4 shadow-sm">
-                    <p className="text-xs uppercase tracking-[0.18em] text-stone-500">{item.label}</p>
-                    <p className="mt-2 text-lg font-bold text-stone-900">{item.value}</p>
-                  </div>
+  return (
+    <CustomerLayout>
+      <div className="section-shell min-h-[60vh] pb-20 pt-9">
+        <h1 className="display mb-8 text-3xl sm:text-4xl">Your cart</h1>
+
+        {submissionMessage && (
+          <div role="status" className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-[var(--sun)] p-6">
+            <p className="text-lg font-semibold">{submissionMessage}</p>
+            <Link href="/components/customerComponents/payment" className="brand-button flex h-11 items-center rounded-md px-5 font-semibold">See its status</Link>
+          </div>
+        )}
+
+        {!cart.length && (
+          <div className="rounded-lg bg-[var(--surface-2)] px-6 py-16 text-center">
+            <p className="text-xl font-bold">{formError || 'Your cart is empty'}</p>
+            <Link href={SHOP} className="brand-button mt-5 inline-flex h-11 items-center rounded-md px-6 font-semibold">Browse products</Link>
+          </div>
+        )}
+
+        {cart.length > 0 && totals && (
+          <div className="grid items-start gap-12 lg:grid-cols-[1.35fr_1fr]">
+            <div className="flex min-w-0 flex-col gap-12">
+              <ul className="border-t border-[var(--line)]">
+                {cart.map((line) => (
+                  <li key={line.product._id} className="flex gap-4 border-b border-[var(--line)] py-6 sm:gap-6">
+                    <Link href={productHref(line.product)} tabIndex={-1} aria-hidden="true" className="flex h-24 w-24 shrink-0 items-center justify-center rounded-md border border-[var(--line)] p-2 sm:h-32 sm:w-32">
+                      <img src={thumb(photoOf(line.product))} alt="" className="max-h-full max-w-full object-contain" />
+                    </Link>
+                    <div className="flex min-w-0 flex-1 flex-wrap justify-between gap-4">
+                      <div className="min-w-0 basis-52">
+                        <Link href={productHref(line.product)} className="text-lg font-semibold leading-snug hover:underline">{line.product.name}</Link>
+                        <p className="mt-1 text-[var(--ink-soft)]">{rupees(line.salePrice)} each{line.offPercent > 0 && <>, <span className="font-semibold text-[var(--sale)]">{line.offPercent}% off</span></>}</p>
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <QuantityPicker value={line.quantity} max={line.product.stock} disabled={updating} onChange={(quantity) => changeQuantity(line.product._id, quantity)} />
+                          <button type="button" aria-label={`Remove ${line.product.name}`} onClick={() => removeFromCart(line.product._id)} className="flex h-11 w-11 items-center justify-center text-xl"><FiTrash2 /></button>
+                        </div>
+                        {line.quantity > line.product.stock && <p className="mt-2 font-semibold text-[var(--sale)]">{line.product.stock > 0 ? `Only ${line.product.stock} left. Lower the quantity to continue.` : 'Out of stock. Remove it to continue.'}</p>}
+                      </div>
+                      <p className="text-xl font-bold">{rupees(line.lineTotal)}</p>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
+
+              <section>
+                <h2 className="mb-5 text-2xl font-bold">Delivery address</h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {addressFields.map(([field, text]) => (
+                    <label key={field} className={`${label} ${field === 'street' ? 'sm:col-span-2' : ''}`}>{text}
+                      <input type="text" className={input} value={shippingAddress[field] || ''} onChange={(event) => setShippingAddress((prev) => ({ ...prev, [field]: event.target.value }))} />
+                    </label>
+                  ))}
+                </div>
+              </section>
+
+              <section>
+                <h2 className="mb-5 text-2xl font-bold">Payment</h2>
+                <fieldset className="grid gap-3 sm:grid-cols-2">
+                  <legend className="sr-only">Payment method</legend>
+                  {Object.entries(METHODS).map(([value, text]) => (
+                    <label key={value} className={`flex h-14 cursor-pointer items-center gap-3 rounded-md border-2 px-4 font-semibold ${paymentMethod === value ? 'border-[var(--ink)]' : 'border-[var(--line)]'}`}>
+                      <input type="radio" name="paymentMethod" value={value} checked={paymentMethod === value} onChange={(event) => setPaymentMethod(event.target.value)} className="h-5 w-5 accent-[var(--ink)]" />{text}
+                    </label>
+                  ))}
+                </fieldset>
+
+                {isCash ? (
+                  <>
+                    <div className="mt-5 rounded-lg bg-[var(--surface-2)] p-6">
+                      <p className="font-bold">Pay {rupees(totals.total)} plus the delivery charge when your order arrives</p>
+                      <p className="mt-2">{COD_NOTE}</p>
+                    </div>
+                    <label className={`${label} mt-6 sm:max-w-sm`}>Mobile number we can call
+                      <input type="tel" autoComplete="tel" value={mobileNumber} onChange={(event) => setMobileNumber(event.target.value)} placeholder="03001234567" className={input} />
+                    </label>
+                  </>
+                ) : (<>
+                <div className="mt-5 rounded-lg bg-[var(--surface-2)] p-6">
+                  <p className="font-bold">Send {rupees(totals.total)}, then fill in the details below</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">{guide.points.map((point) => <li key={point}>{point}</li>)}</ul>
+                </div>
+
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  <label className={label}>Transaction ID
+                    <input type="text" value={transactionId} onChange={(event) => setTransactionId(event.target.value)} className={input} />
+                  </label>
+                  {isMobileWallet && (
+                    <label className={label}>Mobile number you paid from
+                      <input type="tel" value={mobileNumber} onChange={(event) => setMobileNumber(event.target.value)} placeholder="03001234567" className={input} />
+                    </label>
+                  )}
+                  {isBankTransfer && (
+                    <>
+                      <label className={label}>Your bank
+                        <input type="text" value={bankName} onChange={(event) => setBankName(event.target.value)} className={input} />
+                      </label>
+                      <label className={label}>Your account number or IBAN
+                        <input type="text" value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} className={input} />
+                      </label>
+                    </>
+                  )}
+                </div>
+                <label className="mt-4 flex min-h-20 cursor-pointer flex-col justify-center rounded-lg border-2 border-dashed border-[#8a8a86] px-5 py-4 focus-within:outline-3 focus-within:outline-[var(--ring)] hover:border-[var(--ink)]">
+                  <span className="font-semibold">{isProofUploading ? 'Uploading your receipt' : paymentProofUrl ? 'Receipt uploaded' : 'Upload your receipt'}</span>
+                  <span className="text-[15px] text-[var(--ink-soft)] [overflow-wrap:anywhere]">{proofName ? `${proofName}${paymentProofUrl ? '. Choose another file to replace it.' : ''}` : 'A photo, screenshot or PDF'}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={isProofUploading} onChange={uploadProof} className="sr-only" />
+                </label>
+                <p role="status" className="sr-only">{isProofUploading ? 'Uploading your receipt' : paymentProofUrl ? 'Receipt uploaded' : ''}</p>
+                {proofError && <p role="alert" className="mt-2 font-semibold text-[var(--sale)]">{proofError}</p>}
+                </>)}
+              </section>
             </div>
+
+            <aside className="rounded-lg border border-[var(--line)] p-6 lg:sticky lg:top-36">
+              <h2 className="text-2xl font-bold">Order summary</h2>
+              <form onSubmit={applyCoupon} className="mt-5">
+                <label htmlFor="coupon" className="text-[15px] font-medium">Coupon code</label>
+                <div className="mt-1.5 flex gap-2">
+                  <input id="coupon" type="text" value={codeInput} onChange={(event) => setCodeInput(event.target.value.toUpperCase())} disabled={Boolean(totals.coupon)} className={`${input} min-w-0 flex-1`} />
+                  {totals.coupon
+                    ? <button type="button" onClick={removeCoupon} className="h-12 rounded-md border border-[var(--ink)] px-5 font-semibold">Remove</button>
+                    : <button type="submit" disabled={!codeInput.trim()} className="h-12 rounded-md border border-[var(--ink)] px-5 font-semibold disabled:border-[var(--line)] disabled:text-[var(--ink-soft)]">Apply</button>}
+                </div>
+                {totals.couponError && <p role="alert" className="mt-2 text-[15px] text-[var(--sale)]">{totals.couponError}</p>}
+              </form>
+              <dl className="mt-6 flex flex-col gap-3 border-t border-[var(--line)] pt-5">
+                <div className="flex justify-between gap-4"><dt>Items</dt><dd>{rupees(totals.listTotal)}</dd></div>
+                {totals.savings > 0 && <div className="flex justify-between gap-4 text-[var(--sale)]"><dt>Discounts</dt><dd>-{rupees(totals.savings)}</dd></div>}
+                {totals.coupon && <div className="flex justify-between gap-4 text-[var(--sale)]"><dt>Code {totals.coupon.code}</dt><dd>-{rupees(totals.coupon.discount)}</dd></div>}
+                <div className="flex justify-between gap-4"><dt>Delivery charge</dt><dd>Separate</dd></div>
+                <div className="flex items-baseline justify-between gap-4 border-t border-[var(--line)] pt-4 text-2xl font-bold"><dt>Total</dt><dd>{rupees(totals.total)}</dd></div>
+              </dl>
+              <p className="mt-4 text-[15px]">{DELIVERY_NOTE}</p>
+              {formError && <p role="alert" className="mt-4 font-semibold text-[var(--sale)]">{formError}</p>}
+              <button type="button" onClick={placeOrder} disabled={isSubmitting || updating} className="brand-button mt-5 h-13 w-full rounded-md py-3.5 text-lg font-semibold disabled:bg-[#8a8a86]">{isSubmitting ? 'Sending' : isCash ? 'Place order' : 'Submit payment'}</button>
+              <p className="mt-3 text-[15px] text-[var(--ink-soft)]">{!isCash && 'We check your payment, then create your order. '}{RETURN_NOTE} <Link href={DELIVERY_PAGE} className="underline">Delivery and returns</Link></p>
+            </aside>
           </div>
-
-          <div className="px-6 py-8 sm:px-8">
-            {statusSummary && (
-              <div className="mb-8 rounded-[1.5rem] border border-amber-200 bg-[linear-gradient(180deg,#fff7db,#fff1c0)] p-5 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-amber-100 p-2 text-amber-700">
-                    <FiAlertCircle />
-                  </div>
-                  <div className="flex-1">
-                    <h2 className="text-lg font-semibold text-stone-900">Order adjustments detected</h2>
-                    <p className="mt-1 text-sm text-stone-700">
-                      Some products were adjusted because of stock availability. Please review the updated quantities before confirming the order.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 overflow-x-auto rounded-2xl border border-amber-200 bg-white/70">
-                  <table className="w-full min-w-[480px] text-left text-sm sm:min-w-[560px]">
-                    <thead className="bg-white/60 text-stone-700">
-                      <tr>
-                        <th className="px-4 py-3">Product</th>
-                        <th className="px-4 py-3">Old Qty</th>
-                        <th className="px-4 py-3">New Qty</th>
-                        <th className="px-4 py-3">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {statusSummary.map((adj) => {
-                        const oldQty = originalCartQuantities[adj.product] ?? 0
-                        const productName =
-                          cart.find((i) => i.product._id === adj.product)?.product.name ||
-                          originalProductNames[adj.product] ||
-                          'Unknown product'
-
-                        return (
-                          <tr key={adj.product} className="border-t border-amber-100 text-stone-800">
-                            <td className="px-4 py-3">{productName}</td>
-                            <td className="px-4 py-3">{oldQty}</td>
-                            <td className="px-4 py-3">{adj.newQuantity ?? 0}</td>
-                            <td className="px-4 py-3">
-                              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                adj.status === 'removed'
-                                  ? 'bg-red-100 text-red-700'
-                                  : 'bg-amber-100 text-amber-700'
-                              }`}>
-                                {adj.status === 'removed' ? 'Removed (OOS)' : 'Adjusted'}
-                              </span>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {submissionMessage && (
-              <div className="mb-8 rounded-[1.5rem] border border-emerald-200 bg-[linear-gradient(180deg,#ecfdf5,#d1fae5)] p-5 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-emerald-100 p-2 text-emerald-700">
-                    <FiCheckCircle />
-                  </div>
-                  <div className="flex-1">
-                    <h2 className="text-lg font-semibold text-stone-900">Payment update</h2>
-                    <p className="mt-1 text-sm text-stone-700">{submissionMessage}</p>
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <button
-                        onClick={() => router.push(submissionType === 'payment' ? '/components/customerComponents/payment' : '/components/customerComponents/order')}
-                        className="brand-button inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm"
-                      >
-                        {submissionType === 'payment' ? 'View Payment Status' : 'View Orders'}
-                        <FiArrowRight />
-                      </button>
-                      <button
-                        onClick={() => setSubmissionMessage('')}
-                        className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-white px-5 py-2.5 text-sm font-semibold text-stone-700 transition hover:bg-[var(--surface)]"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {cart.length > 0 ? (
-              <div className="grid gap-8 xl:grid-cols-[1.35fr_0.65fr]">
-                <div className="space-y-4">
-                  {cart.map((item) => {
-                    const imageSrc = item.product.displayImage || item.product.images?.[0]
-
-                    return (
-                      <div
-                        key={item.product._id}
-                        className="surface-card rounded-[1.75rem] p-5"
-                      >
-                        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-                          <div className="flex min-w-0 items-center gap-4">
-                            <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-[1.5rem] border border-[var(--line)] bg-[radial-gradient(circle_at_top,#fff8ef_0%,#f5ecdf_52%,#eadcc5_100%)] p-3">
-                              <div className="absolute inset-x-5 bottom-3 h-5 rounded-full bg-black/10 blur-lg" />
-                              {imageSrc ? (
-                                <img
-                                  src={imageSrc}
-                                  alt={item.product.name}
-                                  className="relative z-10 h-full w-full object-contain drop-shadow-[0_16px_22px_rgba(24,22,19,0.2)]"
-                                />
-                              ) : (
-                                <FiPackage className="text-3xl text-stone-400" />
-                              )}
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="text-xs uppercase tracking-[0.18em] text-stone-500">{item.product.category || 'Product'}</p>
-                              <h3 className="mt-2 text-lg font-semibold text-stone-900 sm:text-xl">{item.product.name}</h3>
-                              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-                                <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 font-medium text-stone-700">
-                                  Quantity: {item.quantity}
-                                </span>
-                                <span className="rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
-                                  Ready to order
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-col items-start gap-3 md:items-end">
-                            <p className="text-2xl font-extrabold text-stone-900">
-                              Rs. {(item.product.price * (item.quantity ?? 1)).toLocaleString()}
-                            </p>
-                            <p className="text-sm text-stone-500">
-                              Rs. {item.product.price.toLocaleString()} each
-                            </p>
-                            <button
-                              onClick={() => removeFromCart(item.product._id)}
-                              className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
-                            >
-                              <FiTrash2 />
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                <div className="space-y-5">
-                  <div className="surface-card rounded-[1.75rem] p-6 xl:sticky xl:top-28">
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-2xl bg-[linear-gradient(135deg,#251912,#6f3b18)] p-3 text-orange-100">
-                        <FiTruck className="text-xl" />
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Checkout Summary</p>
-                        <h2 className="text-2xl font-bold text-stone-900">Delivery & payment</h2>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 space-y-3 rounded-2xl border border-[var(--line)] bg-white/70 p-4">
-                      <div className="flex items-center justify-between text-sm text-stone-600">
-                        <span>Items</span>
-                        <span>{cart.length}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm text-stone-600">
-                        <span>Shipping</span>
-                        <span>Calculated at store</span>
-                      </div>
-                      <div className="flex items-center justify-between border-t border-[var(--line)] pt-3 text-lg font-bold text-stone-900">
-                        <span>Total</span>
-                        <span>Rs. {totalAmount.toLocaleString()}</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-6">
-                      <div className="mb-4 flex items-center gap-2">
-                        <FiShield className="text-[var(--brand)]" />
-                        <h3 className="text-lg font-semibold text-stone-900">Payment Method</h3>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {[
-                          { value: 'JazzCash', label: 'JazzCash', description: 'Upload proof and submit for approval.' },
-                          { value: 'EasyPaisa', label: 'EasyPaisa', description: 'Share your transaction details and upload proof.' },
-                          { value: 'Bank', label: 'Bank Transfer', description: 'Submit transfer details and proof for review.' },
-                        ].map((option) => (
-                          <label
-                            key={option.value}
-                            className={`cursor-pointer rounded-2xl border px-4 py-4 transition ${
-                              paymentMethod === option.value
-                                ? 'border-[var(--brand)] bg-orange-50'
-                                : 'border-[var(--line)] bg-[var(--surface)]'
-                            }`}
-                          >
-                            <div className="flex items-start gap-3">
-                              <input
-                                type="radio"
-                                name="paymentMethod"
-                                value={option.value}
-                                checked={paymentMethod === option.value}
-                                onChange={(e) => setPaymentMethod(e.target.value)}
-                                className="mt-1"
-                              />
-                              <div>
-                                <p className="font-semibold text-stone-900">{option.label}</p>
-                                <p className="mt-1 text-sm text-stone-600">{option.description}</p>
-                              </div>
-                            </div>
-                          </label>
-                        ))}
-                      </div>
-
-                      {paymentMethod && (
-                        <div className="mt-4 space-y-4 rounded-2xl border border-[var(--line)] bg-white/70 p-4">
-                          <div className="rounded-xl bg-[linear-gradient(180deg,#fff7ed,#ffedd5)] p-4 text-sm text-stone-700">
-                            {paymentMethod === 'Bank'
-                              ? 'Bank transfer submissions are reviewed by the admin before your order is created.'
-                              : `${paymentMethod} payments are reviewed by the admin before your order is created.`}
-                          </div>
-
-                          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-sm text-stone-700">
-                            <p className="mb-2 inline-flex items-center gap-2 font-semibold text-stone-900">
-                              <FiInfo className="text-[var(--brand)]" />
-                              {localPaymentGuides[paymentMethod]?.title || 'Payment Steps'}
-                            </p>
-                            <ul className="list-disc space-y-1 pl-5">
-                              {(localPaymentGuides[paymentMethod]?.points || []).map((point) => (
-                                <li key={point}>{point}</li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div>
-                            <label className="mb-1 block text-sm font-medium text-stone-700">
-                              {paymentMethod} Transaction / Reference ID
-                            </label>
-                            <input
-                              type="text"
-                              value={transactionId}
-                              onChange={(e) => setTransactionId(e.target.value)}
-                              placeholder={`Enter your ${paymentMethod} reference number`}
-                              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-stone-900 placeholder-stone-400"
-                            />
-                          </div>
-
-                          {isMobileWallet && (
-                            <div>
-                              <label className="mb-1 block text-sm font-medium text-stone-700">Mobile Number Used</label>
-                              <input
-                                type="text"
-                                value={mobileNumber}
-                                onChange={(e) => setMobileNumber(e.target.value)}
-                                placeholder="03XXXXXXXXX"
-                                className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-stone-900 placeholder-stone-400"
-                              />
-                            </div>
-                          )}
-
-                          {isBankTransfer && (
-                            <div className="grid gap-4 sm:grid-cols-2">
-                              <div>
-                                <label className="mb-1 block text-sm font-medium text-stone-700">Bank Name</label>
-                                <input
-                                  type="text"
-                                  value={bankName}
-                                  onChange={(e) => setBankName(e.target.value)}
-                                  placeholder="HBL, UBL, Meezan, etc."
-                                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-stone-900 placeholder-stone-400"
-                                />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-sm font-medium text-stone-700">Account Number</label>
-                                <input
-                                  type="text"
-                                  value={accountNumber}
-                                  onChange={(e) => setAccountNumber(e.target.value)}
-                                  placeholder="Sender account or IBAN"
-                                  className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-stone-900 placeholder-stone-400"
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          <div>
-                            <label className="mb-1 block text-sm font-medium text-stone-700">Payment Proof</label>
-                            <div className="flex flex-col gap-3 sm:flex-row">
-                              <input
-                                type="file"
-                                accept="image/*,.pdf"
-                                onChange={(e) => setPaymentProofFile(e.target.files?.[0] || null)}
-                                className="block w-full text-sm text-gray-600 file:mr-4 file:rounded file:border-0 file:bg-gray-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-gray-600 hover:file:bg-gray-200"
-                              />
-                              <button
-                                type="button"
-                                onClick={handlePaymentProofUpload}
-                                disabled={!paymentProofFile || isProofUploading}
-                                className={`rounded-xl px-4 py-3 text-sm font-semibold text-white ${(!paymentProofFile || isProofUploading) ? 'cursor-not-allowed bg-stone-400' : 'brand-button'}`}
-                              >
-                                {isProofUploading ? 'Uploading...' : 'Upload Proof'}
-                              </button>
-                            </div>
-
-                            {paymentProofUrl && (
-                              <p className="mt-2 break-all text-xs text-emerald-700">
-                                Uploaded proof: {paymentProofUrl}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="rounded-xl bg-[linear-gradient(180deg,#fff7ed,#ffedd5)] p-4 text-sm text-stone-700">
-                            After submission, your cart will be cleared and the order will be created once the admin approves your payment proof.
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="mb-4 flex items-center gap-2">
-                        <FiMapPin className="text-[var(--brand)]" />
-                        <h3 className="text-lg font-semibold text-stone-900">Shipping Address</h3>
-                      </div>
-                      <div className="grid grid-cols-1 gap-4">
-                        {['street', 'city', 'state', 'postalCode', 'country'].map((field) => (
-                          <div key={field}>
-                            <label className="mb-1 block text-sm font-medium capitalize text-stone-700">
-                              {field === 'postalCode' ? 'Postal Code' : field}
-                            </label>
-                            <input
-                              type="text"
-                              className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-stone-900 placeholder-stone-400"
-                              value={shippingAddress[field]}
-                              onChange={(e) =>
-                                setShippingAddress((prev) => ({ ...prev, [field]: e.target.value }))
-                              }
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-6 rounded-2xl bg-[linear-gradient(180deg,#fff8ef,#f8ecde)] p-4 text-sm text-stone-700">
-                      <div className="flex items-start gap-3">
-                        <div className="rounded-full bg-orange-100 p-2 text-[var(--brand)]">
-                          <FiShield />
-                        </div>
-                        <p>
-                          Local payment submissions are reviewed by the admin before your order is created.
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={placeOrder}
-                      disabled={cart.length === 0}
-                      className={`brand-button mt-6 flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-sm font-semibold shadow-lg ${
-                        orderConfirmed ? 'brightness-95' : ''
-                      }`}
-                    >
-                      <span>{orderConfirmed ? 'Confirm order with adjustments' : 'Place order'}</span>
-                      <FiArrowRight />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              !statusSummary && (
-                <div className="flex min-h-[60vh] items-center justify-center">
-                  <div className="surface-card w-full max-w-2xl rounded-[2rem] p-10 text-center">
-                    <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[linear-gradient(135deg,#f7e6d2,#f0d4b7)] text-[var(--brand)] shadow-lg shadow-orange-900/10">
-                      <FiShoppingCart className="text-4xl" />
-                    </div>
-                    <h3 className="mt-8 text-3xl font-bold text-stone-900">Your cart is empty</h3>
-                    <p className="mx-auto mt-3 max-w-xl text-base text-stone-600">
-                      Add a few products to your cart and come back here when you are ready to complete your order.
-                    </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-3">
-                      <button
-                        onClick={() => router.push('/components/customerComponents/products')}
-                        className="brand-button inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold shadow-lg shadow-orange-900/15"
-                      >
-                        Browse Products
-                        <FiArrowRight />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            )}
-          </div>
-        </div>
+        )}
       </div>
-    </div>
+    </CustomerLayout>
   )
-
-  return <CustomerLayout>{content}</CustomerLayout>
 }

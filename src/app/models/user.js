@@ -12,7 +12,8 @@ const userSchema = new mongoose.Schema({
     unique: true,
     trim: true,
     lowercase: true,
-    match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, "Invalid email format"]
+    maxlength: 254,
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/, "Invalid email format"]
   },
   password: {
     type: String,
@@ -49,6 +50,11 @@ const userSchema = new mongoose.Schema({
   country: { type: String, default: "Pakistan" },
   isDefault: { type: Boolean, default: true }
 }],
+  // Sign-ins from before this moment stop working.
+  passwordChangedAt: {
+    type: Date,
+    default: null,
+  },
   resetPasswordToken: {
     type: String,
     default: null,

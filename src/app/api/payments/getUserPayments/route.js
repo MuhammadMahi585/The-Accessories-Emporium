@@ -1,17 +1,12 @@
-import dbConnect from "@/app/lib/db";
-import { getUserId } from "@/app/lib/getUserId";
+import { failure } from "@/app/lib/api";
+import { requireUser } from "@/app/lib/requireAdmin";
+import "@/app/models/orders";
 import Payment from "@/app/models/payment";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  await dbConnect();
-
-  const user = await getUserId();
-  if (!user) {
-    return NextResponse.json({ unauthorized: true }, { status: 401 });
-  }
-
   try {
+    const user = await requireUser();
     const payments = await Payment.find({ user: user.userId })
       .sort({ createdAt: -1 })
       .populate("order", "_id status totalAmount createdAt");
@@ -40,9 +35,6 @@ export async function GET() {
 
     return NextResponse.json({ success: true, payments: formattedPayments });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, message: "Failed to fetch user payments", error: error.message },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }

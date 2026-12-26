@@ -1,395 +1,173 @@
-'use client'
-import { useEffect, useState } from 'react'
-import CustomerLayout from '../../dashboard/customer/layout'
-import { useAuth } from '@/app/context/AuthContext'
-import { useRouter } from 'next/navigation'
-import axios from 'axios'
-import {
-  FiCheckCircle,
-  FiClock,
-  FiMail,
-  FiMapPin,
-  FiPhone,
-  FiShield,
-  FiShoppingBag,
-  FiTruck,
-  FiUser,
-} from 'react-icons/fi'
-import 'primeicons/primeicons.css'
+"use client";
+import { useState } from "react";
+import axios from "axios";
+import { useAuth } from "@/app/context/AuthContext";
+import { Field, PasswordField, Problem } from "../../authentication/AuthFrame";
+import AccountPage, { day, useAccountData } from "../../account/AccountPage";
 
-export default function Profile() {
-  const router = useRouter()
-  const { auth } = useAuth()
-  const [user, setUser] = useState(null)
-  const [orders, setOrders] = useState([])
+const button = "brand-button h-12 rounded-full px-7 font-semibold disabled:bg-[#8a8a86]";
+const plain = "h-12 rounded-full border border-[var(--ink)] px-6 font-semibold";
+const NEW = { street: "", city: "", state: "", postalCode: "", country: "Pakistan" };
 
-  useEffect(() => {
-    if (auth.isLoading) return
-
-    if (!auth.isAuthenticated) {
-      router.replace("/components/authentication/login")
-      return
+// Saves one part of the page and shows how it went next to that part.
+function useSave() {
+  const [state, setState] = useState({});
+  const save = async (job, message) => {
+    setState({ busy: true });
+    try {
+      await job();
+      setState({ message });
+      return true;
+    } catch (problem) {
+      setState({ error: problem.response?.data?.message || "That didn't save. Please try again." });
+      return false;
     }
+  };
+  return { ...state, save, clear: () => setState({}) };
+}
+const Saved = ({ children }) => (children ? <p role="status" className="font-semibold text-[#0a7a3f]">{children}</p> : null);
 
-    if (auth.role === "admin") {
-      router.replace("/components/dashboard/admin")
-      return
-    }
-
-    const fetchUser = async () => {
-      try {
-        const response = await axios.get("/api/getUser")
-        if (response.data.success) {
-          setUser(response.data.user)
-        } else {
-          console.error("Failed to load user data")
-        }
-      } catch (error) {
-        console.error("Unable to fetch user data", error)
-      }
-    }
-
-    const fetchOrders = async () => {
-      try {
-        const response = await axios.get("/api/orders/getUserOrders")
-        if (response.data.success) {
-          setOrders(response.data.orders)
-        }
-      } catch (error) {
-        console.error("Unable to fetch order data", error)
-      }
-    }
-
-    fetchUser()
-    fetchOrders()
-  }, [auth, router])
-
-  if (auth.isLoading) {
-    return <div className="flex justify-center items-center h-screen bg-gray-700">
-      <i className="pi pi-spin pi-spinner" style={{ fontSize: '2rem' }}></i>
-    </div>
-  }
-
-  if (!auth.isAuthenticated || auth.role === "admin") {
-    return null
-  }
-
-  const totalSpent = orders.reduce((sum, order) => sum + (order.totalAmount || 0), 0)
-  const deliveredOrders = orders.filter((order) => order.status === 'delivered').length
-  const activeOrders = orders.filter((order) => ['pending', 'processing', 'shipped'].includes(order.status)).length
-  const cancelledOrders = orders.filter((order) => order.status === 'cancelled').length
-  const avgOrderValue = orders.length ? totalSpent / orders.length : 0
-  const defaultAddresses = user?.addresses?.filter((addr) => addr.isDefault).length || 0
-  const profileCompleteness = [
-    !!user?.name,
-    !!user?.email,
-    !!user?.number,
-    (user?.addresses?.length || 0) > 0,
-  ].filter(Boolean).length
-  const profileCompletenessPercent = Math.round((profileCompleteness / 4) * 100)
-  const statusMix = [
-    { label: 'Delivered', value: deliveredOrders, color: '#059669', icon: FiCheckCircle },
-    { label: 'Active', value: activeOrders, color: '#ea580c', icon: FiTruck },
-    { label: 'Cancelled', value: cancelledOrders, color: '#e11d48', icon: FiClock },
-  ]
-  const statusTotal = statusMix.reduce((sum, item) => sum + item.value, 0) || 1
-
+function Section({ title, note, children }) {
   return (
-    <CustomerLayout>
-      <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
-        <div className="section-shell">
-          <div className="surface-card overflow-hidden rounded-[2rem]">
-            {!user ? (
-              <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 py-16">
-                <div className="h-16 w-16 animate-spin rounded-full border-4 border-dashed border-[var(--brand)] border-t-transparent"></div>
-                <p className="mt-5 text-lg font-medium text-stone-700">Loading profile...</p>
-              </div>
+    <section className="grid gap-6 border-t border-[var(--line)] py-10 first:border-0 first:pt-0 lg:grid-cols-[1fr_2fr]">
+      <div><h2 className="text-2xl font-bold">{title}</h2>{note && <p className="mt-1 text-[var(--ink-soft)]">{note}</p>}</div>
+      <div className="max-w-2xl">{children}</div>
+    </section>
+  );
+}
+
+function Details({ user, reload }) {
+  const [name, setName] = useState(user.name || "");
+  const [number, setNumber] = useState(user.number || "");
+  const form = useSave();
+  const submit = async (event) => {
+    event.preventDefault();
+    if (await form.save(() => axios.put("/api/getUser", { name, number }), "Saved.")) reload();
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <Problem>{form.error}</Problem>
+      <Field label="Name" autoComplete="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+      <Field label="Phone" type="tel" autoComplete="tel" required maxLength={20} value={number} onChange={(event) => setNumber(event.target.value)} />
+      <div><p className="font-semibold">Email</p><p className="break-all">{user.email}</p></div>
+      <div className="flex flex-wrap items-center gap-4"><button disabled={form.busy || (name === user.name && number === user.number)} className={button}>{form.busy ? "Saving" : "Save details"}</button><Saved>{form.message}</Saved></div>
+    </form>
+  );
+}
+
+function Addresses({ user, reload }) {
+  const list = user.addresses.filter((item) => item.street || item.city);
+  const [draft, setDraft] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const form = useSave();
+  const clean = ({ street, city, state, postalCode, country, isDefault }) => ({ street, city, state, postalCode, country, isDefault: Boolean(isDefault) });
+  const store = async (next, message) => {
+    if (await form.save(() => axios.put("/api/getUser", { addresses: next.map(clean) }), message)) {
+      setDraft(null);
+      setRemoving(null);
+      reload();
+    }
+  };
+  const submit = (event) => {
+    event.preventDefault();
+    const { index, ...address } = draft;
+    store(index === undefined ? [...list, address] : list.map((item, at) => (at === index ? { ...item, ...address } : item)), "Address saved.");
+  };
+  const bind = (name) => ({ name, value: draft[name] || "", onChange: (event) => setDraft((current) => ({ ...current, [name]: event.target.value })) });
+
+  if (draft) {
+    return (
+      <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
+        {form.error && <div className="sm:col-span-2"><Problem>{form.error}</Problem></div>}
+        <Field label="Street" autoComplete="street-address" required maxLength={200} className="sm:col-span-2" {...bind("street")} />
+        <Field label="City" autoComplete="address-level2" required maxLength={80} {...bind("city")} />
+        <Field label="Province" autoComplete="address-level1" maxLength={80} {...bind("state")} />
+        <Field label="Postal code" autoComplete="postal-code" maxLength={20} {...bind("postalCode")} />
+        <Field label="Country" autoComplete="country-name" required maxLength={60} {...bind("country")} />
+        <div className="flex flex-wrap gap-3 sm:col-span-2">
+          <button disabled={form.busy} className={button}>{form.busy ? "Saving" : "Save address"}</button>
+          <button type="button" onClick={() => { setDraft(null); form.clear(); }} className={plain}>Cancel</button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Problem>{form.error}</Problem>
+      {!list.length && <p>No address saved. Add one to check out faster.</p>}
+      {list.map((address, index) => (
+        <div key={index} className="rounded-2xl border border-[var(--line)] p-5">
+          {address.isDefault && list.length > 1 && <p className="mb-1 font-bold">Main address</p>}
+          <p>{[address.street, address.city, address.state, address.postalCode, address.country].filter(Boolean).join(", ")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-6 font-semibold">
+            {removing === index ? (
+              <>
+                <button type="button" disabled={form.busy} onClick={() => store(list.filter((_, at) => at !== index), "Address removed.")} className="h-11 text-[var(--sale)] underline underline-offset-4">Remove this address</button>
+                <button type="button" onClick={() => setRemoving(null)} className="h-11 underline underline-offset-4">Keep it</button>
+              </>
             ) : (
               <>
-                <div className="border-b border-[var(--line)] bg-[linear-gradient(120deg,#fff5e8_0%,#fffaf4_45%,#f6e8d4_100%)] px-6 py-8 sm:px-8">
-                  <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex items-center gap-5">
-                      <img
-                        src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=6f3b18&color=fff&bold=true&size=160`}
-                        alt="Avatar"
-                        className="h-24 w-24 rounded-full border-4 border-white shadow-lg shadow-orange-900/10"
-                      />
-                      <div>
-                        <span className="pill-label mb-3">
-                          <FiUser className="text-[var(--brand)]" />
-                          Profile Overview
-                        </span>
-                        <h1 className="text-3xl font-extrabold text-stone-900 sm:text-4xl">{user.name}</h1>
-                        <p className="mt-2 text-sm text-stone-600 sm:text-base">
-                          Manage your personal information, addresses, and account activity.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {[
-                        { label: 'Role', value: user.type },
-                        { label: 'Orders', value: orders.length || user.orders?.length || 0 },
-                        { label: 'Addresses', value: user.addresses?.length || 0 },
-                      ].map((item) => (
-                        <div key={item.label} className="rounded-2xl border border-[var(--line)] bg-white/75 px-4 py-4 shadow-sm">
-                          <p className="text-xs uppercase tracking-[0.18em] text-stone-500">{item.label}</p>
-                          <p className="mt-2 text-lg font-bold capitalize text-stone-900">{item.value}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-6 py-8 sm:px-8">
-                  <div className="mb-6 grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-                    <div className="rounded-[1.75rem] border border-[var(--line)] bg-[linear-gradient(135deg,#2a180d_0%,#5a2a12_48%,#e55812_100%)] p-6 text-white shadow-[0_24px_60px_rgba(111,47,14,0.26)]">
-                      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                        <div>
-                          <p className="text-xs uppercase tracking-[0.18em] text-orange-100/80">Customer Stats</p>
-                          <h2 className="mt-2 text-2xl font-bold">Your shopping snapshot</h2>
-                          <p className="mt-3 max-w-xl text-sm text-orange-50/85">
-                            A quick view of your spending, delivery success, and account readiness.
-                          </p>
-                        </div>
-                        <div className="rounded-[1.25rem] border border-white/10 bg-white/10 px-4 py-4">
-                          <p className="text-xs uppercase tracking-[0.18em] text-orange-100/75">Lifetime spend</p>
-                          <p className="mt-2 text-3xl font-extrabold">Rs {Math.round(totalSpent).toLocaleString()}</p>
-                          <p className="mt-2 text-sm text-orange-100/80">Average order: Rs {Math.round(avgOrderValue).toLocaleString()}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                        <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                          <p className="text-sm text-orange-100/75">Delivered orders</p>
-                          <p className="mt-2 text-3xl font-extrabold">{deliveredOrders}</p>
-                        </div>
-                        <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                          <p className="text-sm text-orange-100/75">Active orders</p>
-                          <p className="mt-2 text-3xl font-extrabold">{activeOrders}</p>
-                        </div>
-                        <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                          <p className="text-sm text-orange-100/75">Saved addresses</p>
-                          <p className="mt-2 text-3xl font-extrabold">{user.addresses?.length || 0}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="surface-card rounded-[1.75rem] p-6">
-                      <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Profile Health</p>
-                      <h2 className="mt-2 text-2xl font-bold text-stone-900">Account readiness</h2>
-                      <div className="mt-6">
-                        <div className="mb-2 flex items-center justify-between text-sm">
-                          <span className="text-stone-600">Profile completeness</span>
-                          <span className="font-semibold text-stone-900">{profileCompletenessPercent}%</span>
-                        </div>
-                        <div className="h-3 overflow-hidden rounded-full bg-stone-100">
-                          <div
-                            className="h-full rounded-full bg-[linear-gradient(120deg,#f97316,#7c2d12)]"
-                            style={{ width: `${Math.max(profileCompletenessPercent, 8)}%` }}
-                          />
-                        </div>
-                      </div>
-                      <div className="mt-6 space-y-3">
-                        <div className="rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3">
-                          <p className="text-sm text-stone-500">Default address</p>
-                          <p className="mt-1 font-semibold text-stone-900">{defaultAddresses > 0 ? 'Configured' : 'Not set yet'}</p>
-                        </div>
-                        <div className="rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3">
-                          <p className="text-sm text-stone-500">Primary phone</p>
-                          <p className="mt-1 font-semibold text-stone-900">{user.number || 'Missing'}</p>
-                        </div>
-                        <div className="rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3">
-                          <p className="text-sm text-stone-500">Member tier</p>
-                          <p className="mt-1 font-semibold text-stone-900">{orders.length >= 10 ? 'Gold' : orders.length >= 4 ? 'Silver' : 'Starter'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mb-6 grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-                    <div className="surface-card rounded-[1.75rem] p-6">
-                      <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Order Mix</p>
-                      <h2 className="mt-2 text-2xl font-bold text-stone-900">Status breakdown</h2>
-                      <div className="mt-6 flex items-center justify-center">
-                        <div
-                          className="grid h-52 w-52 place-items-center rounded-full"
-                          style={{
-                            background: `conic-gradient(${statusMix[0].color} 0deg ${(statusMix[0].value / statusTotal) * 360}deg, ${statusMix[1].color} ${(statusMix[0].value / statusTotal) * 360}deg ${((statusMix[0].value + statusMix[1].value) / statusTotal) * 360}deg, ${statusMix[2].color} ${((statusMix[0].value + statusMix[1].value) / statusTotal) * 360}deg 360deg)`,
-                          }}
-                        >
-                          <div className="grid h-32 w-32 place-items-center rounded-full bg-white text-center shadow-inner">
-                            <div>
-                              <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Orders</p>
-                              <p className="mt-2 text-3xl font-extrabold text-stone-900">{orders.length}</p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-6 space-y-3">
-                        {statusMix.map((item) => {
-                          const Icon = item.icon
-                          return (
-                            <div key={item.label} className="flex items-center justify-between rounded-2xl border border-[var(--line)] bg-white/70 px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <span className="rounded-xl p-2 text-white" style={{ backgroundColor: item.color }}>
-                                  <Icon />
-                                </span>
-                                <span className="font-medium text-stone-900">{item.label}</span>
-                              </div>
-                              <span className="text-sm font-semibold text-stone-600">{item.value}</span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="surface-card rounded-[1.75rem] p-6">
-                      <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Customer Timeline</p>
-                      <h2 className="mt-2 text-2xl font-bold text-stone-900">Your activity highlights</h2>
-                      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                        <div className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--surface)] p-5">
-                          <p className="text-sm text-stone-500">Average order value</p>
-                          <p className="mt-2 text-3xl font-extrabold text-stone-900">Rs {Math.round(avgOrderValue).toLocaleString()}</p>
-                          <p className="mt-2 text-sm text-stone-600">Based on your complete order history.</p>
-                        </div>
-                        <div className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--surface)] p-5">
-                          <p className="text-sm text-stone-500">Delivery success</p>
-                          <p className="mt-2 text-3xl font-extrabold text-stone-900">{orders.length ? Math.round((deliveredOrders / orders.length) * 100) : 0}%</p>
-                          <p className="mt-2 text-sm text-stone-600">Orders that reached delivered status.</p>
-                        </div>
-                        <div className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--surface)] p-5">
-                          <p className="text-sm text-stone-500">Recent activity</p>
-                          <p className="mt-2 text-lg font-bold text-stone-900">
-                            {orders[0] ? new Date(orders[0].createdAt).toLocaleDateString() : 'No orders yet'}
-                          </p>
-                          <p className="mt-2 text-sm text-stone-600">Most recent order date on your account.</p>
-                        </div>
-                        <div className="rounded-[1.5rem] border border-[var(--line)] bg-[var(--surface)] p-5">
-                          <p className="text-sm text-stone-500">Address readiness</p>
-                          <p className="mt-2 text-3xl font-extrabold text-stone-900">{defaultAddresses}</p>
-                          <p className="mt-2 text-sm text-stone-600">Default delivery locations saved.</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-                    <div className="space-y-6">
-                      <div className="surface-card rounded-[1.75rem] p-6">
-                        <div className="mb-5 flex items-center gap-3">
-                          <div className="rounded-2xl bg-[linear-gradient(135deg,#251912,#6f3b18)] p-3 text-orange-100">
-                            <FiUser className="text-xl" />
-                          </div>
-                          <div>
-                            <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Personal Details</p>
-                            <h2 className="text-2xl font-bold text-stone-900">Account information</h2>
-                          </div>
-                        </div>
-
-                        <div className="space-y-4">
-                          <div className="rounded-2xl border border-[var(--line)] bg-white/70 p-4">
-                            <div className="flex items-start gap-3">
-                              <FiMail className="mt-1 text-[var(--brand)]" />
-                              <div>
-                                <p className="text-sm font-medium text-stone-500">Email</p>
-                                <p className="mt-1 text-stone-900 break-all">{user.email}</p>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl border border-[var(--line)] bg-white/70 p-4">
-                            <div className="flex items-start gap-3">
-                              <FiPhone className="mt-1 text-[var(--brand)]" />
-                              <div>
-                                <p className="text-sm font-medium text-stone-500">Phone</p>
-                                <p className="mt-1 text-stone-900">{user.number}</p>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl border border-[var(--line)] bg-white/70 p-4">
-                            <div className="flex items-start gap-3">
-                              <FiShield className="mt-1 text-[var(--brand)]" />
-                              <div>
-                                <p className="text-sm font-medium text-stone-500">Account Type</p>
-                                <p className="mt-1 capitalize text-stone-900">{user.type}</p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-[1.75rem] bg-[linear-gradient(160deg,#201611_0%,#3d2414_55%,#7b431d_100%)] p-6 text-white shadow-xl">
-                        <div className="flex items-center gap-3">
-                          <div className="rounded-2xl bg-white/10 p-3">
-                            <FiShoppingBag className="text-xl text-orange-100" />
-                          </div>
-                          <div>
-                            <p className="text-xs uppercase tracking-[0.18em] text-orange-200">Shopping Activity</p>
-                            <h2 className="text-2xl font-bold">Account snapshot</h2>
-                          </div>
-                        </div>
-
-                        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                            <p className="text-sm text-stone-200">Orders placed</p>
-                            <p className="mt-2 text-3xl font-extrabold">{user.orders?.length || 0}</p>
-                          </div>
-                          <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                            <p className="text-sm text-stone-200">Saved addresses</p>
-                            <p className="mt-2 text-3xl font-extrabold">{user.addresses?.length || 0}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="surface-card rounded-[1.75rem] p-6">
-                      <div className="mb-5 flex items-center gap-3">
-                        <div className="rounded-2xl bg-[linear-gradient(135deg,#251912,#6f3b18)] p-3 text-orange-100">
-                          <FiMapPin className="text-xl" />
-                        </div>
-                        <div>
-                          <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Saved Addresses</p>
-                          <h2 className="text-2xl font-bold text-stone-900">Delivery locations</h2>
-                        </div>
-                      </div>
-
-                      {user.addresses?.length > 0 ? (
-                        <div className="space-y-4">
-                          {user.addresses.map((addr, index) => (
-                            <div key={index} className="rounded-[1.5rem] border border-[var(--line)] bg-white/70 p-5">
-                              <div className="flex items-center justify-between gap-3">
-                                <h3 className="text-lg font-semibold text-stone-900">
-                                  Address {index + 1}
-                                </h3>
-                                {addr.isDefault && (
-                                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                    Default
-                                  </span>
-                                )}
-                              </div>
-                              <div className="mt-4 space-y-1 text-sm text-stone-700">
-                                <p>{addr.street}</p>
-                                <p>{addr.city}, {addr.state}</p>
-                                <p>{addr.postalCode}, {addr.country}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-[1.5rem] border border-dashed border-[var(--line)] bg-[var(--surface)] p-8 text-center">
-                          <p className="text-stone-600">No address found.</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                <button type="button" onClick={() => { form.clear(); setDraft({ ...clean(address), index }); }} className="h-11 underline underline-offset-4">Edit</button>
+                {!address.isDefault && list.length > 1 && <button type="button" disabled={form.busy} onClick={() => store(list.map((item, at) => ({ ...item, isDefault: at === index })), "Main address changed.")} className="h-11 underline underline-offset-4">Make main</button>}
+                <button type="button" onClick={() => setRemoving(index)} className="h-11 underline underline-offset-4">Remove</button>
               </>
             )}
           </div>
         </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-4">
+        {list.length < 5 && <button type="button" onClick={() => { form.clear(); setDraft(NEW); }} className={plain}>Add an address</button>}
+        <Saved>{form.message}</Saved>
       </div>
-    </CustomerLayout>
-  )
+    </div>
+  );
+}
+
+function Password() {
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const form = useSave();
+  const submit = async (event) => {
+    event.preventDefault();
+    if (await form.save(() => axios.post("/api/getUser", { current, password }), "Password changed. Your other devices are signed out.")) {
+      setCurrent("");
+      setPassword("");
+    }
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <Problem>{form.error}</Problem>
+      <PasswordField label="Current password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} />
+      <PasswordField label="New password" autoComplete="new-password" required minLength={8} hint="At least 8 characters." value={password} onChange={(event) => setPassword(event.target.value)} />
+      <div className="flex flex-wrap items-center gap-4"><button disabled={form.busy} className={button}>{form.busy ? "Saving" : "Change password"}</button><Saved>{form.message}</Saved></div>
+    </form>
+  );
+}
+
+export default function ProfilePage() {
+  const state = useAccountData("/api/getUser");
+  const { setAuth } = useAuth();
+  const [error, setError] = useState("");
+  const user = state.data?.[0].user;
+  const logout = async () => {
+    try {
+      await axios.post("/api/authentication/logout");
+      setAuth({ isAuthenticated: false, role: null, isLoading: false, error: null });
+      window.location.replace("/");
+    } catch {
+      setError("You are still signed in. Please try again.");
+    }
+  };
+  return (
+    <AccountPage title="Your profile" state={state}>
+      {user && (
+        <div>
+          <Section title="Your details" note={user.createdAt && `Customer since ${day(user.createdAt)}`}><Details user={user} reload={state.load} /></Section>
+          <Section title="Delivery addresses" note="Your main address is filled in at checkout."><Addresses user={user} reload={state.load} /></Section>
+          <Section title="Password"><Password /></Section>
+          <Section title="Sign out"><Problem>{error}</Problem><button type="button" onClick={logout} className={plain}>Sign out</button></Section>
+        </div>
+      )}
+    </AccountPage>
+  );
 }

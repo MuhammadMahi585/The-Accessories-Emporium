@@ -51,3 +51,7 @@ updated_cv_content.md
 generate_cv_docx.js
 *.docx
 *.pbix
+
+# made by the dev server, and local copies of old data
+AGENTS.md
+product-details-backup-*.json

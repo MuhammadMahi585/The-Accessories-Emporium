@@ -1,17 +1,12 @@
-import dbConnect from "@/app/lib/db";
-import { getUserId } from "@/app/lib/getUserId";
+import { failure } from "@/app/lib/api";
+import { requireAdmin } from "@/app/lib/requireAdmin";
+import "@/app/models/user";
 import Payment from "@/app/models/payment";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  await dbConnect();
-
-  const user = await getUserId();
-  if (!user || user.type !== "admin") {
-    return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
-  }
-
   try {
+    await requireAdmin();
     const payments = await Payment.find({ reviewStatus: "pending" })
       .sort({ createdAt: -1 })
       .populate("user", "name email number");
@@ -20,6 +15,8 @@ export async function GET() {
       paymentId: payment._id,
       method: payment.method,
       amount: payment.amount,
+      couponCode: payment.couponCode,
+      couponDiscount: payment.couponDiscount,
       paymentRef: payment.paymentRef,
       paymentProofUrl: payment.paymentProofUrl,
       reviewStatus: payment.reviewStatus,
@@ -41,9 +38,6 @@ export async function GET() {
 
     return NextResponse.json({ success: true, payments: formattedPayments });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, message: "Failed to fetch payments", error: error.message },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }

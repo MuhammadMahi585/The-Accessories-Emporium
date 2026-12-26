@@ -12,7 +12,7 @@ export default function AuthDirect() {
             router.push("/components/loading")
         }
         else if (!auth.isAuthenticated) {
-            router.replace('/components/customerComponents/products');
+            router.replace('/shop');
         } 
         else {
             const redirectPath = auth.role === "admin" 

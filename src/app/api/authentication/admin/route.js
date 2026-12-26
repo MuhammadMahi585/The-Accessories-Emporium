@@ -1,23 +1,16 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import { failure } from "@/app/lib/api";
+import { getUserId } from "@/app/lib/getUserId";
+import { startSession } from "@/app/lib/session";
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-
-  if (!token) {
-    return NextResponse.json({ isAuthenticated: false });
-  }
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return NextResponse.json({
-      isAuthenticated: true,
-      role: decoded.type, 
-    });
+    const user = await getUserId();
+    // The role was changed in the database: the cookie follows, and keeps its end time.
+    const left = user ? user.expires - Math.floor(Date.now() / 1000) : 0;
+    if (user && user.cookieType !== user.type && left > 0) await startSession({ _id: user.userId, type: user.type }, left);
+    return NextResponse.json(user ? { isAuthenticated: true, role: user.type } : { isAuthenticated: false });
   } catch (error) {
-    console.error('JWT verification failed:', error);
-    return NextResponse.json({ isAuthenticated: false });
+    return failure(error);
   }
 }

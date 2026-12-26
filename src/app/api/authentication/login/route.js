@@ -1,71 +1,34 @@
 import { NextResponse } from "next/server";
-import dbConnect from "@/app/lib/db";
-import User from  "@/app/models/user";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
-   await dbConnect();
+import dbConnect from "@/app/lib/db";
+import { readEmail } from "@/app/lib/account";
+import { ApiError, failure, readJson } from "@/app/lib/api";
+import { addressOf, limit } from "@/app/lib/rateLimit";
+import { startSession } from "@/app/lib/session";
+import User from "@/app/models/user";
 
-export async function POST(req) {
+// Compared when the email is unknown, so both answers take the same time.
+const DECOY = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO7ZBfAtYQnN9Vd1y3Y5qkRrPz1l4bO9K";
+
+export async function POST(request) {
   try {
-    const { email, password } = await req.json();
+    const body = await readJson(request);
+    const email = readEmail(body.email);
+    if (typeof body.password !== "string" || !body.password || body.password.length > 200) throw new ApiError("Email and password are required");
 
-   
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required" },
-        { status: 400 }
-      );
-    }
+    const address = addressOf(request);
+    await limit("login-address", address, 30, 15);
+    await limit("login-pair", `${email}|${address}`, 10, 15);
+    await limit("login-account", email, 50, 60);
 
-  
-    const user = await User.findOne({ email }).select("+password");
-    if (!user) {
-      return NextResponse.json(
-        { error: "Invalid credentials" }, 
-        { status: 401 }
-      );
-    }
+    await dbConnect();
+    const user = await User.findOne({ email });
+    const matches = await bcrypt.compare(body.password, user?.password || DECOY);
+    if (!user || !matches) throw new ApiError("Invalid credentials", 401);
 
-    
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return NextResponse.json(
-        { error: "Invalid credentials" },
-        { status: 401 }
-      );
-    }
-
-    const token = jwt.sign(
-      { userId: user._id, type: user.type }, 
-      process.env.JWT_SECRET, 
-      { expiresIn: "1d" } 
-    );
-    
-    (await cookies()).set("token",token,{
-      httpOnly:true,
-      secure:process.env.NODE_ENV==="production",
-      sameSite: "strict",
-      maxAge: 86400,
-      path:"/",
-    }); 
-    
-    const { password: _, ...userWithoutPassword } = user.toObject();
-    
-    return NextResponse.json({
-      message: "Login successful",
-      user: userWithoutPassword,
-      token
-    });
-
+    await startSession(user);
+    return NextResponse.json({ message: "Login successful", user: { name: user.name, email: user.email, type: user.type } });
   } catch (error) {
-    console.error("Login error:", error);
-    return NextResponse.json(
-      { 
-        error: "Authentication failed",
-        details: process.env.NODE_ENV === "development" ? error.message : null
-      },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }

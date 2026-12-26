@@ -1,23 +1,26 @@
-import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { Archivo } from "next/font/google";
+import VisitCounter from "./components/shared/VisitCounter";
 import { AuthProvider } from "./context/AuthContext";
+import { StoreProvider } from "./context/StoreContext";
 import "./globals.css";
-import Script from "next/script"; 
+import { StructuredData, storeData } from "./lib/seo";
+import { SITE_URL, STORE, STORE_NAME } from "./lib/store";
 
-const jakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  axes: ["wdth"],
 });
 
 export const metadata = {
-  title: "The Accesories Emporium",
-  description: "Computer products, accessories, and customer portal",
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${STORE_NAME} | Computer accessories in ${STORE.city}`, template: `%s | ${STORE_NAME}` },
+  description: `Headsets, SSDs, USB drives and computer accessories. Order online or visit ${STORE.street}, ${STORE.city}. Pay by cash on delivery, JazzCash, EasyPaisa or bank transfer.`,
+  applicationName: STORE_NAME,
+  openGraph: { siteName: STORE_NAME, type: "website", locale: "en_PK" },
+  twitter: { card: "summary_large_image" },
+  // The code Google Search Console gives you to prove the site is yours.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
 };
 
 export default function RootLayout({ children }) {
@@ -29,9 +32,11 @@ export default function RootLayout({ children }) {
         crossOrigin="anonymous"
       />
       </head>
-      <body className={`${jakartaSans.variable} ${spaceGrotesk.variable} overflow-x-hidden`}>
+      <body className={`${archivo.variable} overflow-x-clip`}>
+        <StructuredData data={storeData} />
         <AuthProvider>
-          {children}
+          <StoreProvider>{children}</StoreProvider>
+          <VisitCounter />
         </AuthProvider>
       </body>
     </html>

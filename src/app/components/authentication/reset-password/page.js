@@ -1,124 +1,57 @@
 "use client";
-import { Suspense, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import axios from "axios";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import axios from "axios";
+import { LOGIN } from "@/app/lib/format";
+import AuthFrame, { PasswordField, Problem, Submit } from "../AuthFrame";
 
-function ResetPasswordContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = useMemo(() => searchParams.get("token") || "", [searchParams]);
+const main = "flex h-[52px] w-full items-center justify-center rounded-full bg-[var(--sun)] text-lg font-bold";
 
+function ResetPassword() {
+  const params = useSearchParams();
+  const [token] = useState(() => params.get("token") || "");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [done, setDone] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  // Takes the secret link out of the address bar and history.
+  useEffect(() => {
+    if (token) window.history.replaceState(null, "", window.location.pathname);
+  }, [token]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (password !== again) return setError("The two passwords are not the same.");
+    setBusy(true);
     setError("");
-    setSuccess("");
-
     try {
-      const response = await axios.post("/api/authentication/reset-password", {
-        token,
-        password,
-        confirmPassword,
-      });
-      setSuccess(response.data.message || "Password reset successful.");
-      setPassword("");
-      setConfirmPassword("");
-      setTimeout(() => {
-        router.push("/components/authentication/login");
-      }, 1000);
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to reset password");
+      await axios.post("/api/authentication/reset-password", { token, password, confirmPassword: again });
+      setDone(true);
+    } catch (problem) {
+      setError(problem.response?.data?.message || "We couldn't reach the store. Check your internet and try again.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
-  if (!token) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-[var(--surface)]">
-        <div className="surface-card w-full max-w-md rounded-[2rem] p-8 text-center">
-          <h1 className="text-2xl font-extrabold text-stone-900">Invalid Reset Link</h1>
-          <p className="mt-2 text-sm text-stone-600">This password reset link is missing a token.</p>
-          <p className="mt-5 text-sm text-stone-600">
-            Go to <Link href="/components/authentication/forgot-password" className="text-[var(--brand)] hover:underline">Forgot Password</Link>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
+  if (done) return <AuthFrame kind="usb" tone="#e0242b" title="Password changed" intro="Sign in with your new password."><Link href={LOGIN} className={main}>Sign in</Link></AuthFrame>;
+  if (!token) return <AuthFrame kind="usb" tone="#e0242b" title="This link doesn't work" intro="It may be incomplete or already used. Ask for a new one."><Link href="/components/authentication/forgot-password" className={main}>Get a new link</Link></AuthFrame>;
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-[var(--surface)]">
-      <div className="surface-card w-full max-w-md rounded-[2rem] p-8">
-        <p className="text-xs uppercase tracking-[0.2em] text-stone-500">Account Recovery</p>
-        <h1 className="mt-2 text-3xl font-extrabold text-stone-900">Reset Password</h1>
-        <p className="mt-2 text-sm text-stone-600">Set a new password for your account.</p>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-          {success && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</p>}
-
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-stone-700">New Password</label>
-            <input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-stone-900"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-stone-700">Confirm Password</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-stone-900"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className={`brand-button w-full rounded-xl px-4 py-3 text-sm font-semibold ${loading ? "opacity-70 cursor-not-allowed" : ""}`}
-          >
-            {loading ? "Updating..." : "Reset Password"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-sm text-stone-600">
-          Back to <Link href="/components/authentication/login" className="text-[var(--brand)] hover:underline">Login</Link>
-        </p>
-      </div>
-    </div>
+    <AuthFrame kind="usb" tone="#e0242b" title="Set a new password">
+      <form onSubmit={submit} className="flex flex-col gap-5">
+        <Problem>{error}</Problem>
+        <PasswordField label="New password" name="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters." value={password} onChange={(event) => setPassword(event.target.value)} />
+        <PasswordField label="New password again" name="again" autoComplete="new-password" required value={again} onChange={(event) => setAgain(event.target.value)} />
+        <Submit busy={busy} busyText="Saving">Save password</Submit>
+      </form>
+    </AuthFrame>
   );
 }
 
 export default function ResetPasswordPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-[var(--surface)]">
-          <div className="surface-card w-full max-w-md rounded-[2rem] p-8 text-center">
-            <h1 className="text-2xl font-extrabold text-stone-900">Loading reset page...</h1>
-            <p className="mt-2 text-sm text-stone-600">Please wait while we verify your reset link.</p>
-          </div>
-        </div>
-      }
-    >
-      <ResetPasswordContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="min-h-screen" />}><ResetPassword /></Suspense>;
 }

@@ -2,59 +2,30 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import dbConnect from "@/app/lib/db";
+import { newPassword, PASSWORD_ROUNDS } from "@/app/lib/account";
+import { ApiError, failure, readJson, text } from "@/app/lib/api";
+import { addressOf, limit } from "@/app/lib/rateLimit";
 import User from "@/app/models/user";
 
-export async function POST(req) {
-  await dbConnect();
-
+export async function POST(request) {
   try {
-    const { token, password, confirmPassword } = await req.json();
+    const body = await readJson(request);
+    const token = text(body.token, 100);
+    if (!token) throw new ApiError("Reset token is invalid or has expired");
+    const password = newPassword(body.password);
+    if (password !== body.confirmPassword) throw new ApiError("Passwords do not match");
+    await limit("reset", addressOf(request), 20, 60);
 
-    if (!token || !password || !confirmPassword) {
-      return NextResponse.json(
-        { success: false, message: "Token, password and confirm password are required" },
-        { status: 400 }
-      );
-    }
-
-    if (password.length < 6) {
-      return NextResponse.json(
-        { success: false, message: "Password must be at least 6 characters" },
-        { status: 400 }
-      );
-    }
-
-    if (password !== confirmPassword) {
-      return NextResponse.json(
-        { success: false, message: "Passwords do not match" },
-        { status: 400 }
-      );
-    }
-
-    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
-
-    const user = await User.findOne({
-      resetPasswordToken: hashedToken,
-      resetPasswordExpires: { $gt: new Date() },
-    });
-
-    if (!user) {
-      return NextResponse.json(
-        { success: false, message: "Reset token is invalid or has expired" },
-        { status: 400 }
-      );
-    }
-
-    user.password = await bcrypt.hash(password, 10);
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    await user.save();
-
+    await dbConnect();
+    const hash = await bcrypt.hash(password, PASSWORD_ROUNDS);
+    // Found and used up in one step, so a link works only once.
+    const user = await User.findOneAndUpdate(
+      { resetPasswordToken: crypto.createHash("sha256").update(token).digest("hex"), resetPasswordExpires: { $gt: new Date() } },
+      { $set: { password: hash, passwordChangedAt: new Date(), resetPasswordToken: null, resetPasswordExpires: null } }
+    );
+    if (!user) throw new ApiError("Reset token is invalid or has expired");
     return NextResponse.json({ success: true, message: "Password has been reset successfully" });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, message: "Failed to reset password", details: error.message },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }

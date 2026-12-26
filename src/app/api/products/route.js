@@ -1,82 +1,48 @@
-import { NextResponse } from 'next/server';
-import Product from '@/app/models/products';
-import dbConnect from '@/app/lib/db';
+import { NextResponse } from "next/server";
+import { ApiError, failure, objectId, readJson, text } from "@/app/lib/api";
+import dbConnect from "@/app/lib/db";
+import { getLiveOffers } from "@/app/lib/liveOffers";
+import { withPrice } from "@/app/lib/pricing";
+import { readProduct, sameCategory } from "@/app/lib/productInput";
+import { requireAdmin } from "@/app/lib/requireAdmin";
+import Product from "@/app/models/products";
 
-// GET all products
 export async function GET(request) {
   try {
-    await dbConnect();
-    
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search');
-    const category = searchParams.get('category');
+    const search = text(searchParams.get("search"), 100);
+    const category = text(searchParams.get("category"), 80);
+    const query = {};
+    if (search) query.$text = { $search: search };
+    if (category && category !== "All") query.category = category;
 
-    let query = {};
-    
-    if (search) {
-      query.$text = { $search: search };
-    }
-    
-    if (category && category !== 'All') {
-      query.category = category;
-    }
-
-    const products = await Product.find(query);
-    const categories = await Product.distinct('category');
-
-    return NextResponse.json({ 
-      success: true,
-      data: products,
-      categories: ['All', ...categories]
-    });
-
+    await dbConnect();
+    const [products, categories, offers] = await Promise.all([Product.find(query).lean(), Product.distinct("category"), getLiveOffers()]);
+    return NextResponse.json({ success: true, data: products.map((product) => withPrice(product, offers)), categories: ["All", ...categories] });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }
 
-// POST new product
 export async function POST(request) {
   try {
-    await dbConnect();
-    
-    const body = await request.json();
-    const product = await Product.create(body);
-    
-    return NextResponse.json({
-      success: true,
-      data: product
-    });
-
+    await requireAdmin();
+    const product = readProduct(await readJson(request));
+    if (!product.images.length && !product.displayImage) throw new ApiError("Add at least one photo.");
+    product.category = sameCategory(product.category, await Product.distinct("category"));
+    return NextResponse.json({ success: true, data: await Product.create(product) });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 400 }
-    );
+    return failure(error);
   }
 }
 
-export async function Delete({params}) {
-    try{
-       await dbConnect();
-       const {productId} = params
-       
-       const product= await Product.findByIdAndDelete(productId)
-       if (!product) {
-          return NextResponse.json({ success: false, message: "Product not found" }, { status: 404 });
-      }
-       return NextResponse.json(
-        {success:true},
-        {data:product}
-       )
-    }
-    catch(err){
-        console.log("Failed to delete product",err)
-        return NextResponse.json(
-          {error:err}
-        )
-    }
+export async function DELETE(request) {
+  try {
+    await requireAdmin();
+    const removed = await Product.findByIdAndDelete(objectId((await readJson(request)).id, "Product"));
+    if (!removed) throw new ApiError("Product not found", 404);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return failure(error);
+  }
 }

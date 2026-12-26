@@ -1,44 +1,20 @@
-// File: /app/api/products/editProduct/route.js or route.ts (depending on your setup)
-
-import Product from "@/app/models/products";
-import dbConnect from "@/app/lib/db";
 import { NextResponse } from "next/server";
+import { ApiError, failure, objectId, readJson } from "@/app/lib/api";
+import { readProduct, sameCategory } from "@/app/lib/productInput";
+import { requireAdmin } from "@/app/lib/requireAdmin";
+import Product from "@/app/models/products";
 
-export async function PUT(req) {
-  await dbConnect();
-  
+export async function PUT(request) {
   try {
-    const { id, price, stock, displayImage } = await req.json();
-
-    if (!id || price == null || stock == null) {
-      return NextResponse.json(
-        { success: false, error: "Missing required fields" },
-        { status: 400 }
-      );
-    }
-
-    const updateData = { price, stock };
-
-    if (displayImage !== undefined) {
-      updateData.displayImage = displayImage;
-    }
-
-    const updatedProduct = await Product.findByIdAndUpdate(id, updateData, { new: true });
-
-    if (!updatedProduct) {
-      return NextResponse.json(
-        { success: false, error: "Product not found" },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json({ success: true, product: updatedProduct }, { status: 200 });
-
+    await requireAdmin();
+    const body = await readJson(request);
+    const id = objectId(body.id, "Product");
+    const change = readProduct(body, { partial: true });
+    if (change.category) change.category = sameCategory(change.category, await Product.distinct("category"));
+    const product = await Product.findByIdAndUpdate(id, change, { returnDocument: "after", runValidators: true });
+    if (!product) throw new ApiError("Product not found", 404);
+    return NextResponse.json({ success: true, product });
   } catch (error) {
-    console.error("Error updating product:", error);
-    return NextResponse.json(
-      { success: false, error: "Internal Server Error" },
-      { status: 500 }
-    );
+    return failure(error);
   }
 }

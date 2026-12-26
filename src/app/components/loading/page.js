@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <PremiumLoader
       eyebrow="Storefront Loading"
-      title="The Accesories Emporium"
+      title="AE Online"
       message="Bringing in your account, products, and latest storefront experience."
     />
   )

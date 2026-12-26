@@ -13,7 +13,7 @@ const paymentSchema = new mongoose.Schema({
   },
   method: {
     type: String,
-    enum: ["EasyPaisa", "JazzCash", "Bank"],
+    enum: ["COD", "EasyPaisa", "JazzCash", "Bank"],
     required: [true, "Payment method is required"]
   },
   amount: {
@@ -46,6 +46,8 @@ const paymentSchema = new mongoose.Schema({
     postalCode: { type: String },
     country: { type: String, default: "Pakistan" }
   },
+  couponCode: { type: String, default: "" },
+  couponDiscount: { type: Number, default: 0 },
   cartSnapshot: [{
     product: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
     name: { type: String },
@@ -85,5 +87,5 @@ paymentSchema.index({ order: 1 });
 paymentSchema.index({ paymentRef: 1 }, { unique: true, sparse: true });
 paymentSchema.index({ "gatewayDetails.transactionId": 1 }, { unique: true, sparse: true });
 
-const Payment = mongoose.model("Payment", paymentSchema);
+const Payment = mongoose.models.Payment || mongoose.model("Payment", paymentSchema);
 export default Payment;
